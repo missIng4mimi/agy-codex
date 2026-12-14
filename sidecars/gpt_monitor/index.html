@@ -28,6 +28,7 @@
     --gc-neutral-soft: rgba(107, 114, 128, 0.14);
     --gc-radius: 10px;
     --gc-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --gc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -46,7 +47,10 @@
   ::-webkit-scrollbar-thumb { background: rgba(128, 138, 154, 0.28); border-radius: 99px; }
   ::-webkit-scrollbar-thumb:hover { background: rgba(128, 138, 154, 0.45); }
 
-  .ico { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; }
+  .ico {
+    width: 14px; height: 14px; flex-shrink: 0; display: inline-block;
+    transition: transform .22s var(--gc-ease);
+  }
 
   button, select, input {
     font: inherit;
@@ -62,12 +66,19 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    transition: background .15s, border-color .15s, opacity .15s;
+    transition: background .16s ease, border-color .16s ease, transform .12s var(--gc-ease), opacity .16s ease;
     user-select: none;
   }
   button:hover:not(:disabled) { border-color: var(--gc-accent); background: var(--gc-card); }
+  button:active:not(:disabled) { transform: scale(0.96); }
   button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gc-accent); outline-offset: 1px; }
-  button:disabled { opacity: .48; cursor: not-allowed; }
+  button:disabled { opacity: .62; cursor: not-allowed; }
+  button.is-loading .ico { animation: spin .75s linear infinite; }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 
   select, input[type="number"] {
     background: var(--gc-card);
@@ -84,6 +95,7 @@
   .btn-primary { background: var(--gc-accent-soft); color: var(--gc-accent); border-color: rgba(15, 118, 110, 0.3); font-weight: 600; }
   .btn-danger { color: var(--gc-danger); background: var(--gc-danger-soft); border-color: rgba(239, 68, 68, 0.25); }
   .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); border-color: var(--gc-danger); }
+  #toggleCtrl.is-open .ico { transform: rotate(90deg); }
 
   .app { display: flex; flex-direction: column; gap: 10px; max-width: 1180px; margin: 0 auto; }
 
@@ -98,15 +110,20 @@
   .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
   .sync-time { font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); }
 
-  /* Status Pill */
+  /* Status Pill + Sonar Ring */
   .pill {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
     line-height: 1.4; white-space: nowrap;
   }
-  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; position: relative; }
   .st-running, .st-pending { background: var(--gc-ok-soft); color: var(--gc-ok); }
-  .st-running .dot, .st-pending .dot { background: var(--gc-ok); animation: pulse 1.6s ease-in-out infinite; }
+  .st-running .dot, .st-pending .dot { background: var(--gc-ok); }
+  .st-running .dot::after, .st-pending .dot::after {
+    content: ""; position: absolute; inset: -3px; border-radius: 50%;
+    border: 1.5px solid var(--gc-ok);
+    animation: sonar 1.8s var(--gc-ease) infinite;
+  }
   .st-completed { background: var(--gc-info-soft); color: var(--gc-info); }
   .st-completed .dot { background: var(--gc-info); }
   .st-failed, .st-timeout, .st-idle_timeout { background: var(--gc-danger-soft); color: var(--gc-danger); }
@@ -116,9 +133,9 @@
   .st-idle { background: var(--gc-surface); color: var(--gc-muted); border: 1px solid var(--gc-border); }
   .st-idle .dot { background: var(--gc-muted); }
 
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: .4; transform: scale(.78); }
+  @keyframes sonar {
+    0% { transform: scale(0.75); opacity: .85; }
+    100% { transform: scale(2.1); opacity: 0; }
   }
 
   /* Card */
@@ -130,6 +147,7 @@
     min-width: 0;
     position: relative;
     overflow: hidden;
+    transition: border-color .2s ease;
   }
   .card-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -150,7 +168,7 @@
     100% { background-position: -200% 0; }
   }
 
-  /* Quota Cards */
+  /* Quota Cards + Shimmer & Flash */
   .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .q-box {
     background: var(--gc-surface);
@@ -158,10 +176,30 @@
     border-radius: 8px;
     padding: 8px 10px;
     display: flex; flex-direction: column; gap: 5px;
+    position: relative; overflow: hidden;
+    transition: border-color .25s ease, box-shadow .25s ease;
   }
+  .q-box.is-refreshing::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 25%, rgba(45, 212, 191, 0.18) 50%, transparent 75%);
+    transform: translateX(-100%);
+    animation: qShimmer 1.05s ease-in-out infinite;
+  }
+  .q-box.flash-ok {
+    animation: flashOk .7s var(--gc-ease);
+  }
+  @keyframes qShimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+  @keyframes flashOk {
+    0% { border-color: var(--gc-ok); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22); }
+    100% { border-color: var(--gc-border); box-shadow: 0 0 0 0 transparent; }
+  }
+
   .q-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
   .q-label { font-size: 12px; color: var(--gc-text); font-weight: 600; }
-  .q-val { font-size: 15px; font-weight: 700; font-family: var(--gc-mono); }
+  .q-val { font-size: 15px; font-weight: 700; font-family: var(--gc-mono); transition: color .25s ease; }
   .q-ok { color: var(--gc-ok); }
   .q-warn { color: var(--gc-warn); }
   .q-low { color: var(--gc-danger); }
@@ -172,7 +210,7 @@
   }
   .bar-fill {
     height: 100%; border-radius: 99px; width: 0%;
-    transition: width .35s ease, background-color .25s ease;
+    transition: width .55s var(--gc-ease), background-color .3s ease;
   }
   .fill-ok { background: var(--gc-ok); }
   .fill-warn { background: var(--gc-warn); }
@@ -191,22 +229,34 @@
   }
   .warn-badge[hidden] { display: none; }
 
-  /* Usage Stats & Controls */
+  /* Usage Stats & Smooth Collapsible Controls */
   .stats-row {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   }
   .stat-box {
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
     padding: 6px 9px; display: flex; flex-direction: column; gap: 2px;
+    transition: border-color .18s ease, transform .18s var(--gc-ease);
   }
+  .stat-box:hover { border-color: rgba(15, 118, 110, 0.35); transform: translateY(-1px); }
   .stat-k { font-size: 11px; color: var(--gc-muted); }
   .stat-v { font-size: 13.5px; font-weight: 700; font-family: var(--gc-mono); color: var(--gc-text); }
 
+  .ctrl-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .24s var(--gc-ease), opacity .2s ease;
+  }
+  .ctrl-collapse.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .ctrl-inner { overflow: hidden; }
   .ctrl-panel {
     margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gc-border);
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 11.5px;
   }
-  .ctrl-panel[hidden] { display: none; }
   .ctrl-item { display: inline-flex; align-items: center; gap: 5px; color: var(--gc-text); }
   .ctrl-item label { color: var(--gc-muted); font-size: 11.5px; }
   .ctrl-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
@@ -216,6 +266,7 @@
     padding: 8px 10px; border-radius: 8px;
     background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.3);
     color: var(--gc-danger); font-size: 12px;
+    animation: paneIn .2s var(--gc-ease);
   }
   .banner-err[hidden] { display: none; }
 
@@ -256,14 +307,18 @@
     border-radius: 8px;
     padding: 8px 9px;
     cursor: pointer;
-    transition: border-color .15s, background .15s;
+    transition: border-color .16s ease, background .16s ease, transform .16s var(--gc-ease), box-shadow .16s ease;
     display: flex; flex-direction: column; gap: 5px;
   }
-  .job-item:hover { border-color: rgba(15, 118, 110, 0.45); background: var(--gc-card); }
+  .job-item:hover {
+    border-color: rgba(15, 118, 110, 0.45);
+    background: var(--gc-card);
+    transform: translateY(-1px);
+  }
   .job-item[aria-selected="true"] {
     background: var(--gc-card);
     border-color: var(--gc-accent);
-    box-shadow: inset 3px 0 0 var(--gc-accent);
+    box-shadow: inset 3px 0 0 var(--gc-accent), 0 2px 8px rgba(0, 0, 0, 0.05);
   }
   .j-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .j-tags { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
@@ -290,6 +345,7 @@
 
   /* Detail Panel */
   .detail-wrap[hidden] { display: none; }
+  .detail-wrap:not([hidden]) { animation: paneIn .2s var(--gc-ease); }
   .detail-head {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
     flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--gc-border);
@@ -343,6 +399,11 @@
 
   .pane { margin-top: 8px; }
   .pane[hidden] { display: none; }
+  .pane:not([hidden]) { animation: paneIn .18s var(--gc-ease); }
+  @keyframes paneIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
   .timeline {
     max-height: 46vh; overflow-y: auto;
@@ -354,6 +415,11 @@
     padding: 5px 8px; border-radius: 6px;
     background: var(--gc-surface); border-left: 3px solid var(--gc-border);
     font-size: 11.5px; line-height: 1.45;
+    animation: evIn .18s var(--gc-ease);
+  }
+  @keyframes evIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to { opacity: 1; transform: translateX(0); }
   }
   .ev-cmd { border-left-color: var(--gc-info); }
   .ev-file { border-left-color: var(--gc-warn); }
@@ -378,10 +444,18 @@
     background: var(--gc-text); color: var(--gc-bg);
     padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
-    opacity: 0; transform: translateY(6px); pointer-events: none;
-    transition: opacity .18s, transform .18s;
+    opacity: 0; transform: translateY(8px) scale(0.94); pointer-events: none;
+    transition: opacity .2s ease, transform .24s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -396,7 +470,7 @@
       <span id="stamp" class="sync-time">--:--:--</span>
       <button id="refreshAll" class="btn-ghost" title="刷新任务列表（不拉取额度）">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
-        刷新
+        <span class="btn-label">刷新</span>
       </button>
     </div>
   </header>
@@ -410,16 +484,16 @@
       </span>
       <button id="refreshQuota" title="手动向 Codex 拉取一次最新额度">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
-        立即拉取
+        <span class="btn-label">立即拉取</span>
       </button>
     </div>
     <div class="quota-grid">
-      <div class="q-box">
+      <div id="q5Box" class="q-box">
         <div class="q-row"><span class="q-label">5 小时窗口</span><span id="q5Val" class="q-val">—</span></div>
         <div class="bar-track"><div id="q5Bar" class="bar-fill"></div></div>
         <div id="q5Meta" class="q-meta">等待缓存</div>
       </div>
-      <div class="q-box">
+      <div id="q7Box" class="q-box">
         <div class="q-row"><span class="q-label">7 天窗口</span><span id="q7Val" class="q-val">—</span></div>
         <div class="bar-track"><div id="q7Bar" class="bar-fill"></div></div>
         <div id="q7Meta" class="q-meta">等待缓存</div>
@@ -437,9 +511,9 @@
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V9M8 13V5M13 13V3"/></svg>
         用量统计与管控 <span id="guardSummary" class="sub">不限制</span>
       </span>
-      <button id="toggleCtrl" class="btn-ghost">
+      <button id="toggleCtrl" class="btn-ghost" aria-expanded="false">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></svg>
-        策略设置
+        <span class="btn-label">策略设置</span>
       </button>
     </div>
     <div class="stats-row">
@@ -447,34 +521,38 @@
       <div class="stat-box"><span class="stat-k">今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
       <div class="stat-box"><span class="stat-k">累计任务</span><span id="stTotalJobs" class="stat-v">0</span></div>
     </div>
-    <div id="ctrlPanel" class="ctrl-panel" hidden>
-      <div class="ctrl-item">
-        <label for="cfgInterval">定时拉取</label>
-        <select id="cfgInterval">
-          <option value="120">每 2 分钟</option>
-          <option value="300">每 5 分钟</option>
-          <option value="600">每 10 分钟</option>
-          <option value="900">每 15 分钟</option>
-          <option value="1800">每 30 分钟</option>
-        </select>
+    <div id="ctrlWrap" class="ctrl-collapse">
+      <div class="ctrl-inner">
+        <div id="ctrlPanel" class="ctrl-panel">
+          <div class="ctrl-item">
+            <label for="cfgInterval">定时拉取</label>
+            <select id="cfgInterval">
+              <option value="120">每 2 分钟</option>
+              <option value="300">每 5 分钟</option>
+              <option value="600">每 10 分钟</option>
+              <option value="900">每 15 分钟</option>
+              <option value="1800">每 30 分钟</option>
+            </select>
+          </div>
+          <div class="ctrl-item">
+            <label for="cfgSoft">预警%</label>
+            <input id="cfgSoft" type="number" min="0" max="80" step="5" />
+          </div>
+          <div class="ctrl-item">
+            <label for="cfgHard">熔断%</label>
+            <input id="cfgHard" type="number" min="0" max="50" step="5" title="0 表示不限制，推荐保持 0" />
+          </div>
+          <label class="ctrl-check">
+            <input id="cfgDowngrade" type="checkbox" />
+            低额度时自动降档 (xhigh→high→medium)
+          </label>
+          <label class="ctrl-check">
+            <input id="cfgEnforce" type="checkbox" />
+            代码自动路由 (直改代码自动转派 GPT)
+          </label>
+          <button id="saveCfg" class="btn-primary">保存策略</button>
+        </div>
       </div>
-      <div class="ctrl-item">
-        <label for="cfgSoft">预警%</label>
-        <input id="cfgSoft" type="number" min="0" max="80" step="5" />
-      </div>
-      <div class="ctrl-item">
-        <label for="cfgHard">熔断%</label>
-        <input id="cfgHard" type="number" min="0" max="50" step="5" title="0 表示不限制，推荐保持 0" />
-      </div>
-      <label class="ctrl-check">
-        <input id="cfgDowngrade" type="checkbox" />
-        低额度时自动降档 (xhigh→high→medium)
-      </label>
-      <label class="ctrl-check">
-        <input id="cfgEnforce" type="checkbox" />
-        代码自动路由 (直改代码自动转派 GPT)
-      </label>
-      <button id="saveCfg" class="btn-primary">保存策略</button>
     </div>
   </section>
 
@@ -581,6 +659,7 @@
   let lastOutputText = '';
   let lastThreadId = '';
   let quotaState = null;
+  let lastPct = { q5Val: null, q7Val: null };
   let usageCfg = { quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0, auto_downgrade_effort: false, enforce_codex_edit: true };
 
   function toast(msg) {
@@ -594,6 +673,42 @@
   function setText(el, val) {
     if (typeof el === 'string') el = $(el);
     if (el && el.textContent !== val) el.textContent = val;
+  }
+
+  function setBtnLoading(btn, loading, loadingTxt, idleTxt) {
+    if (!btn) return;
+    btn.disabled = loading;
+    btn.classList.toggle('is-loading', loading);
+    const lbl = btn.querySelector('.btn-label');
+    if (lbl) lbl.textContent = loading ? loadingTxt : idleTxt;
+  }
+
+  function tweenPct(valEl, key, target) {
+    const prev = lastPct[key];
+    lastPct[key] = target;
+    if (prev === null || prev === target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setText(valEl, target + '%');
+      return;
+    }
+    const start = performance.now();
+    const dur = 420;
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const cur = Math.round((prev + (target - prev) * eased) * 10) / 10;
+      setText(valEl, (Number.isInteger(cur) ? cur : cur.toFixed(1)) + '%');
+      if (t < 1) requestAnimationFrame(tick);
+      else setText(valEl, target + '%');
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function pulseQuotaSuccess() {
+    [$('q5Box'), $('q7Box')].forEach(box => {
+      box.classList.remove('flash-ok');
+      void box.offsetWidth;
+      box.classList.add('flash-ok');
+    });
   }
 
   function fmtDur(sec) {
@@ -671,7 +786,7 @@
     }
     const rem = Math.max(0, Math.min(100, Number(w.remaining_percent ?? 0)));
     const tier = rem >= 35 ? 'ok' : (rem >= 15 ? 'warn' : 'low');
-    setText(valEl, rem + '%');
+    tweenPct(valEl, valId, rem);
     valEl.className = 'q-val q-' + tier;
     barEl.style.width = rem + '%';
     barEl.className = 'bar-fill fill-' + tier;
@@ -689,7 +804,12 @@
   async function loadQuota(force = false) {
     const btn = $('refreshQuota');
     if (btn.disabled && force) return;
-    if (force) btn.disabled = true;
+    if (force) {
+      setBtnLoading(btn, true, '拉取中…', '立即拉取');
+      $('q5Box').classList.add('is-refreshing');
+      $('q7Box').classList.add('is-refreshing');
+      setText('source', '探测最新额度…');
+    }
     try {
       const q = await api('quota' + (force ? '?force=1' : ''));
       quotaState = q;
@@ -702,10 +822,19 @@
       renderQuotaWindow(w7, 'q7Val', 'q7Bar', 'q7Meta');
       updateQuotaCountdown();
       updateWarnBadge();
+      if (force) {
+        pulseQuotaSuccess();
+        toast('额度已刷新');
+      }
     } catch (e) {
       setText('source', '读取失败: ' + e.message);
+      if (force) toast('拉取失败: ' + e.message);
     } finally {
-      if (force) btn.disabled = false;
+      if (force) {
+        setBtnLoading(btn, false, '拉取中…', '立即拉取');
+        $('q5Box').classList.remove('is-refreshing');
+        $('q7Box').classList.remove('is-refreshing');
+      }
     }
   }
 
@@ -961,9 +1090,11 @@
     }
   }
 
-  async function refreshJobs() {
+  async function refreshJobs(manual = false) {
     if (busy) return;
     busy = true;
+    const btn = $('refreshAll');
+    if (manual) setBtnLoading(btn, true, '刷新中', '刷新');
     try {
       allJobs = await api('jobs');
       $('error').hidden = true;
@@ -986,11 +1117,13 @@
       renderJobList();
       await selectJob(stillVisible ? selectedId : nextId, true);
       await loadStats();
+      if (manual) toast('已刷新列表与缓存');
     } catch (e) {
       $('error').hidden = false;
       setText('error', '获取任务列表失败: ' + e.message);
     } finally {
       busy = false;
+      if (manual) setBtnLoading(btn, false, '刷新中', '刷新');
     }
   }
 
@@ -1017,7 +1150,10 @@
   });
 
   $('toggleCtrl').onclick = () => {
-    $('ctrlPanel').hidden = !$('ctrlPanel').hidden;
+    const wrap = $('ctrlWrap');
+    const open = wrap.classList.toggle('open');
+    $('toggleCtrl').classList.toggle('is-open', open);
+    $('toggleCtrl').setAttribute('aria-expanded', open ? 'true' : 'false');
   };
 
   $('saveCfg').onclick = async () => {
@@ -1046,14 +1182,14 @@
   };
 
   $('refreshQuota').onclick = () => loadQuota(true);
-  $('refreshAll').onclick = () => { refreshJobs(); loadQuota(false); toast('已刷新列表与缓存'); };
+  $('refreshAll').onclick = () => { refreshJobs(true); loadQuota(false); };
   $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');
   $('copyOutput').onclick = () => copyText(lastOutputText, '完整输出');
 
   loadSettings();
-  refreshJobs();
+  refreshJobs(false);
   loadQuota(false);
-  setInterval(refreshJobs, 3000);
+  setInterval(() => refreshJobs(false), 3000);
   setInterval(updateQuotaCountdown, 1000);
 })();
 </script>
