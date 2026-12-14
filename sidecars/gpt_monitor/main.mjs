@@ -1,6 +1,6 @@
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { execFile } from 'node:child_process';
-import { readFile, readdir, lstat } from 'node:fs/promises';
+import { readFile, readdir, lstat, writeFile, rename, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +12,56 @@ const scripts = join(here, '../../scripts');
 const DATA_DIR = resolve(process.env.GPT_COMMANDER_DATA_DIR || process.env.PLUGIN_DATA ||
   join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'gpt-commander'));
 const jobs = join(DATA_DIR, 'jobs');
+const CONFIG_PATH = join(DATA_DIR, 'usage_config.json');
+const CACHE_PATH = join(DATA_DIR, 'quota_cache.json');
 const run = promisify(execFile);
 const valid = id => typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id);
 const active = s => ['running', 'pending'].includes(s.status);
 const file = (path, contentType) => async () => new Response(await readFile(join(here, path), 'utf8'),
   { contentType, headers: { 'Cache-Control': 'no-store' } });
+
+const DEFAULT_CONFIG = {
+  quota_poll_interval_s: 300,
+  soft_warn_percent: 20,
+  hard_stop_percent: 0,
+  auto_downgrade_effort: false,
+};
+
+function clampInt(raw, def, min, max) {
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def;
+}
+
+function normalizeConfig(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    quota_poll_interval_s: clampInt(s.quota_poll_interval_s, 300, 60, 3600),
+    soft_warn_percent: clampInt(s.soft_warn_percent, 20, 0, 80),
+    hard_stop_percent: clampInt(s.hard_stop_percent, 0, 0, 50),
+    auto_downgrade_effort: Boolean(s.auto_downgrade_effort),
+  };
+}
+
+async function atomicJsonWrite(path, data) {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
+  await rename(tmp, path);
+}
+
+async function readJsonFile(path) {
+  try {
+    const txt = await readFile(path, 'utf8');
+    return JSON.parse(txt);
+  } catch {
+    return null;
+  }
+}
+
+async function loadUsageConfig() {
+  const raw = await readJsonFile(CONFIG_PATH);
+  return normalizeConfig(raw);
+}
 
 async function python(script, ...args) {
   const opts = { windowsHide: true, timeout: 30000, env: { ...process.env, PYTHONUTF8: '1',
@@ -25,7 +70,6 @@ async function python(script, ...args) {
     const { stdout } = await run('python', [join(scripts, script), ...args], opts);
     return JSON.parse(stdout);
   } catch (err) {
-    // The quota command also returns valid JSON when the subscription is exhausted.
     if (err.stdout) return JSON.parse(err.stdout);
     throw err;
   }
@@ -35,6 +79,14 @@ function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; }
   catch (err) { return err.code === 'EPERM'; }
+}
+
+async function optional(path) {
+  try {
+    if (!(await lstat(path)).isFile()) return '';
+    return await readFile(path, 'utf8');
+  }
+  catch (err) { if (err.code === 'ENOENT') return ''; throw err; }
 }
 
 async function stateFor(id) {
@@ -60,26 +112,89 @@ async function stateFor(id) {
   return s;
 }
 
-async function optional(path) {
-  try {
-    if (!(await lstat(path)).isFile()) return '';
-    return await readFile(path, 'utf8');
-  }
-  catch (err) { if (err.code === 'ENOENT') return ''; throw err; }
-}
-
-app.page('/', file('index.html', 'text/html; charset=utf-8'));
-app.api('/logo.svg', file('../../assets/logo.svg', 'image/svg+xml'), 'GET');
-app.api('/api/jobs', async () => {
+async function listAllStates(limit = 200) {
   let ids;
   try { ids = await readdir(jobs); }
   catch (err) { if (err.code === 'ENOENT') return []; throw err; }
-  const states = await Promise.all(ids.map(id => stateFor(id).catch(err => {
-    if (err.code !== 'ENOENT') console.error(id, err.message);
-    return null;
-  })));
-  return states.filter(Boolean).sort((a, b) => Number(active(b)) - Number(active(a)) ||
-    (b.finished_at || b.created_at) - (a.finished_at || a.created_at)).slice(0, 40);
+  const states = await Promise.all(ids.map(id => stateFor(id).catch(() => null)));
+  return states.filter(Boolean)
+    .sort((a, b) => Number(active(b)) - Number(active(a)) ||
+      (b.finished_at || b.created_at) - (a.finished_at || a.created_at))
+    .slice(0, limit);
+}
+
+// --- Disk-backed Quota Cache & Background Scheduler ---
+let quotaInFlight = null;
+let pollTimer = null;
+
+async function probeAndCacheQuota() {
+  if (quotaInFlight) return quotaInFlight;
+  quotaInFlight = (async () => {
+    const cfg = await loadUsageConfig();
+    const interval = cfg.quota_poll_interval_s;
+    const prev = (await readJsonFile(CACHE_PATH)) || {};
+    let q;
+    try {
+      q = await python('gpt_quota.py', '--json');
+    } catch (err) {
+      q = { ok: false, error: err.message };
+    }
+    const now = Date.now() / 1000;
+    const history = Array.isArray(prev.history) ? [...prev.history] : [];
+    const wins = Array.isArray(q.windows) ? q.windows : [];
+    const w5 = wins.find(w => w?.window_minutes === 300);
+    const w7 = wins.find(w => w?.window_minutes === 10080);
+    if (q.ok && (w5 || w7)) {
+      history.push({
+        ts: Math.round(now * 10) / 10,
+        rem_5h: w5 ? w5.remaining_percent : null,
+        rem_7d: w7 ? w7.remaining_percent : null,
+      });
+    }
+    const entry = {
+      quota: q.ok ? q : (prev.quota || q),
+      fetched_at: q.ok ? Math.round(now * 10) / 10 : (prev.fetched_at || Math.round(now * 10) / 10),
+      next_poll_at: Math.round((now + interval) * 10) / 10,
+      poll_interval_s: interval,
+      last_error: q.ok ? '' : (q.error || '探测失败'),
+      history: history.slice(-48),
+    };
+    await atomicJsonWrite(CACHE_PATH, entry);
+    return { ...entry.quota, ...entry, cached: false };
+  })().finally(() => {
+    quotaInFlight = null;
+  });
+  return quotaInFlight;
+}
+
+async function scheduleNextPoll() {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+  const cfg = await loadUsageConfig();
+  const cache = await readJsonFile(CACHE_PATH);
+  const now = Date.now() / 1000;
+  let delayMs = cfg.quota_poll_interval_s * 1000;
+  if (!cache || !cache.quota) {
+    delayMs = 500;
+  } else if (typeof cache.next_poll_at === 'number') {
+    delayMs = Math.max(1000, Math.round((cache.next_poll_at - now) * 1000));
+  }
+  pollTimer = setTimeout(async () => {
+    try { await probeAndCacheQuota(); } catch {}
+    scheduleNextPoll();
+  }, delayMs);
+  if (typeof pollTimer.unref === 'function') pollTimer.unref();
+}
+
+scheduleNextPoll();
+
+app.page('/', file('index.html', 'text/html; charset=utf-8'));
+app.api('/logo.svg', file('../../assets/logo.svg', 'image/svg+xml'), 'GET');
+
+app.api('/api/jobs', async () => {
+  return await listAllStates(40);
 }, 'GET');
 
 app.api('/api/job', async ({ id }) => {
@@ -93,24 +208,87 @@ app.api('/api/job', async ({ id }) => {
   const events = [];
   for (const line of raw.split('\n')) {
     try { if (line.trim()) events.push(JSON.parse(line)); }
-    catch { /* A concurrent append can leave an incomplete final line. */ }
+    catch { /* incomplete trailing line during concurrent append */ }
   }
   return { state, events, output, prompt, output_file: state.response_file };
 }, 'GET');
 
 app.api('/api/cancel', async ({ job_id }) => {
   if (!valid(job_id) || !(await stateFor(job_id).catch(() => null))) return { error: 'Invalid job ID' };
-  // One implementation owns cancel.flag, taskkill /F /T /PID and atomic terminal writes.
   return await python('gpt_job_store.py', 'cancel', job_id) || { error: 'Unknown job ID' };
 }, 'POST');
 
-let quota, expires = 0;
-app.api('/api/quota', ({ force }) => {
-  if (force === '1' || Date.now() >= expires) {
-    expires = Date.now() + 30000;
-    quota = python('gpt_quota.py', '--json').catch(err => ({ ok: false, error: err.message }));
+app.api('/api/quota', async ({ force }) => {
+  if (force === '1') {
+    const fresh = await probeAndCacheQuota();
+    scheduleNextPoll();
+    return fresh;
   }
-  return quota;
+  const cache = await readJsonFile(CACHE_PATH);
+  if (cache && cache.quota) {
+    const cfg = await loadUsageConfig();
+    return {
+      ...cache.quota,
+      fetched_at: cache.fetched_at,
+      next_poll_at: cache.next_poll_at,
+      poll_interval_s: cfg.quota_poll_interval_s,
+      last_error: cache.last_error || '',
+      history: cache.history || [],
+      cached: true,
+    };
+  }
+  const initial = await probeAndCacheQuota();
+  scheduleNextPoll();
+  return initial;
+}, 'GET');
+
+app.api('/api/settings', async () => {
+  return await loadUsageConfig();
+}, 'GET');
+
+app.api('/api/settings', async (body) => {
+  const cfg = normalizeConfig(body);
+  await atomicJsonWrite(CONFIG_PATH, cfg);
+  const cache = await readJsonFile(CACHE_PATH);
+  if (cache && cache.fetched_at) {
+    cache.poll_interval_s = cfg.quota_poll_interval_s;
+    cache.next_poll_at = Math.round((cache.fetched_at + cfg.quota_poll_interval_s) * 10) / 10;
+    await atomicJsonWrite(CACHE_PATH, cache);
+  }
+  await scheduleNextPoll();
+  return cfg;
+}, 'POST');
+
+app.api('/api/stats', async () => {
+  const states = await listAllStates(200);
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const daySec = startOfDay.getTime() / 1000;
+  let today_jobs = 0, running_jobs = 0;
+  let today_input_tokens = 0, today_output_tokens = 0;
+  let total_input_tokens = 0, total_output_tokens = 0;
+  for (const s of states) {
+    if (active(s)) running_jobs += 1;
+    const u = s.usage && typeof s.usage === 'object' ? s.usage : {};
+    const inTok = Number(u.input_tokens || 0);
+    const outTok = Number(u.output_tokens || 0);
+    total_input_tokens += inTok;
+    total_output_tokens += outTok;
+    if (Number(s.created_at || 0) >= daySec) {
+      today_jobs += 1;
+      today_input_tokens += inTok;
+      today_output_tokens += outTok;
+    }
+  }
+  return {
+    today_jobs,
+    total_jobs: states.length,
+    running_jobs,
+    today_input_tokens,
+    today_output_tokens,
+    total_input_tokens,
+    total_output_tokens,
+  };
 }, 'GET');
 
 app.run();

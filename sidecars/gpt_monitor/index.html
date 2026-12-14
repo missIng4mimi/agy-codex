@@ -48,9 +48,12 @@
 
   .ico { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; }
 
-  button {
+  button, select, input {
     font: inherit;
     color: inherit;
+  }
+
+  button {
     background: var(--gc-surface);
     border: 1px solid var(--gc-border);
     border-radius: 7px;
@@ -63,11 +66,22 @@
     user-select: none;
   }
   button:hover:not(:disabled) { border-color: var(--gc-accent); background: var(--gc-card); }
-  button:focus-visible { outline: 2px solid var(--gc-accent); outline-offset: 1px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gc-accent); outline-offset: 1px; }
   button:disabled { opacity: .48; cursor: not-allowed; }
+
+  select, input[type="number"] {
+    background: var(--gc-card);
+    border: 1px solid var(--gc-border);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 11.5px;
+    font-family: var(--gc-mono);
+  }
+  input[type="number"] { width: 56px; text-align: right; }
 
   .btn-ghost { background: transparent; border-color: transparent; padding: 4px 7px; color: var(--gc-muted); }
   .btn-ghost:hover:not(:disabled) { background: var(--gc-surface); border-color: var(--gc-border); color: var(--gc-text); }
+  .btn-primary { background: var(--gc-accent-soft); color: var(--gc-accent); border-color: rgba(15, 118, 110, 0.3); font-weight: 600; }
   .btn-danger { color: var(--gc-danger); background: var(--gc-danger-soft); border-color: rgba(239, 68, 68, 0.25); }
   .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); border-color: var(--gc-danger); }
 
@@ -119,12 +133,11 @@
   }
   .card-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 8px; flex-wrap: wrap;
   }
-  .card-title { font-size: 12px; font-weight: 650; color: var(--gc-text); display: flex; align-items: center; gap: 6px; }
+  .card-title { font-size: 12px; font-weight: 650; color: var(--gc-text); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .sub { font-size: 11px; color: var(--gc-muted); font-weight: 400; }
 
-  /* Active shimmer strip */
   .live-strip {
     position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
     background: linear-gradient(90deg, transparent, var(--gc-ok), #38bdf8, transparent);
@@ -166,6 +179,38 @@
   .fill-low { background: var(--gc-danger); }
   .q-meta { font-size: 11.5px; color: var(--gc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  .cache-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--gc-border);
+    font-size: 11px; color: var(--gc-muted);
+  }
+  .warn-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    background: var(--gc-warn-soft); color: var(--gc-warn);
+  }
+  .warn-badge[hidden] { display: none; }
+
+  /* Usage Stats & Controls */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  }
+  .stat-box {
+    background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
+    padding: 6px 9px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .stat-k { font-size: 11px; color: var(--gc-muted); }
+  .stat-v { font-size: 13.5px; font-weight: 700; font-family: var(--gc-mono); color: var(--gc-text); }
+
+  .ctrl-panel {
+    margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gc-border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 11.5px;
+  }
+  .ctrl-panel[hidden] { display: none; }
+  .ctrl-item { display: inline-flex; align-items: center; gap: 5px; color: var(--gc-text); }
+  .ctrl-item label { color: var(--gc-muted); font-size: 11.5px; }
+  .ctrl-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
   /* Error Banner */
   .banner-err {
     padding: 8px 10px; border-radius: 8px;
@@ -185,7 +230,6 @@
     .workspace { grid-template-columns: minmax(250px, 34%) minmax(0, 1fr); }
   }
 
-  /* Filter Segmented Control */
   .seg {
     display: inline-flex; gap: 2px; padding: 2px;
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
@@ -200,12 +244,11 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 
-  /* Job List */
   .job-list {
     display: flex; flex-direction: column; gap: 6px;
     margin-top: 8px; max-height: 36vh; overflow-y: auto; padding-right: 2px;
   }
-  @media (min-width: 720px) { .job-list { max-height: calc(100vh - 235px); } }
+  @media (min-width: 720px) { .job-list { max-height: calc(100vh - 280px); } }
 
   .job-item {
     border: 1px solid var(--gc-border);
@@ -280,7 +323,6 @@
   }
   .err-box[hidden] { display: none; }
 
-  /* Tabs */
   .tabs {
     display: flex; gap: 4px; margin-top: 10px;
     border-bottom: 1px solid var(--gc-border); padding-bottom: 6px;
@@ -331,7 +373,6 @@
     white-space: pre-wrap; user-select: text;
   }
 
-  /* Toast */
   .toast {
     position: fixed; right: 14px; bottom: 14px; z-index: 99;
     background: var(--gc-text); color: var(--gc-bg);
@@ -353,7 +394,7 @@
     </div>
     <div class="top-right">
       <span id="stamp" class="sync-time">--:--:--</span>
-      <button id="refreshAll" class="btn-ghost" title="立即刷新">
+      <button id="refreshAll" class="btn-ghost" title="刷新任务列表（不拉取额度）">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
         刷新
       </button>
@@ -364,24 +405,72 @@
     <div class="card-head">
       <span class="card-title">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 8l3-2.5"/></svg>
-        Codex 订阅额度 <span id="source" class="sub">检测中…</span>
+        Codex 订阅额度 <span id="source" class="sub">读取缓存…</span>
+        <span id="warnBadge" class="warn-badge" hidden>低额度预警</span>
       </span>
-      <button id="refreshQuota">
+      <button id="refreshQuota" title="手动向 Codex 拉取一次最新额度">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
-        刷新额度
+        立即拉取
       </button>
     </div>
     <div class="quota-grid">
       <div class="q-box">
         <div class="q-row"><span class="q-label">5 小时窗口</span><span id="q5Val" class="q-val">—</span></div>
         <div class="bar-track"><div id="q5Bar" class="bar-fill"></div></div>
-        <div id="q5Meta" class="q-meta">等待检测</div>
+        <div id="q5Meta" class="q-meta">等待缓存</div>
       </div>
       <div class="q-box">
         <div class="q-row"><span class="q-label">7 天窗口</span><span id="q7Val" class="q-val">—</span></div>
         <div class="bar-track"><div id="q7Bar" class="bar-fill"></div></div>
-        <div id="q7Meta" class="q-meta">等待检测</div>
+        <div id="q7Meta" class="q-meta">等待缓存</div>
       </div>
+    </div>
+    <div class="cache-bar">
+      <span id="cacheAge">缓存命中中 · 不会在打开面板时重复调用 Codex</span>
+      <span id="nextPoll">下次定时轮询：--</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V9M8 13V5M13 13V3"/></svg>
+        用量统计与管控 <span id="guardSummary" class="sub">不限制</span>
+      </span>
+      <button id="toggleCtrl" class="btn-ghost">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/></svg>
+        策略设置
+      </button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-box"><span class="stat-k">今日任务</span><span id="stTodayJobs" class="stat-v">0</span></div>
+      <div class="stat-box"><span class="stat-k">今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
+      <div class="stat-box"><span class="stat-k">累计任务</span><span id="stTotalJobs" class="stat-v">0</span></div>
+    </div>
+    <div id="ctrlPanel" class="ctrl-panel" hidden>
+      <div class="ctrl-item">
+        <label for="cfgInterval">定时拉取</label>
+        <select id="cfgInterval">
+          <option value="120">每 2 分钟</option>
+          <option value="300">每 5 分钟</option>
+          <option value="600">每 10 分钟</option>
+          <option value="900">每 15 分钟</option>
+          <option value="1800">每 30 分钟</option>
+        </select>
+      </div>
+      <div class="ctrl-item">
+        <label for="cfgSoft">预警%</label>
+        <input id="cfgSoft" type="number" min="0" max="80" step="5" />
+      </div>
+      <div class="ctrl-item">
+        <label for="cfgHard">熔断%</label>
+        <input id="cfgHard" type="number" min="0" max="50" step="5" title="0 表示不限制，推荐保持 0" />
+      </div>
+      <label class="ctrl-check">
+        <input id="cfgDowngrade" type="checkbox" />
+        低额度时自动降档 (xhigh→high→medium)
+      </label>
+      <button id="saveCfg" class="btn-primary">保存策略</button>
     </div>
   </section>
 
@@ -487,6 +576,8 @@
   let detailSeq = 0;
   let lastOutputText = '';
   let lastThreadId = '';
+  let quotaState = null;
+  let usageCfg = { quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0, auto_downgrade_effort: false };
 
   function toast(msg) {
     const el = $('toast');
@@ -510,10 +601,11 @@
     return `${h}h ${rm}m`;
   }
 
-  function fmtChars(n) {
-    if (!n) return '0';
-    if (n < 1000) return String(n);
-    return (n / 1000).toFixed(1) + 'k';
+  function fmtNum(n) {
+    const v = Number(n || 0);
+    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M';
+    if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
+    return String(v);
   }
 
   function baseName(p) {
@@ -550,6 +642,19 @@
     return data;
   }
 
+  function updateQuotaCountdown() {
+    if (!quotaState) return;
+    const now = Date.now() / 1000;
+    const age = quotaState.fetched_at ? Math.max(0, Math.floor(now - quotaState.fetched_at)) : 0;
+    const rem = quotaState.next_poll_at ? Math.max(0, Math.ceil(quotaState.next_poll_at - now)) : 0;
+    const tag = quotaState.cached ? '磁盘缓存' : '刚拉取';
+    setText('cacheAge', `${tag} · 更新于 ${fmtDur(age)} 前`);
+    setText('nextPoll', rem > 0 ? `下次定时轮询：${fmtDur(rem)} 后` : '即将后台轮询');
+    if (quotaState.fetched_at && quotaState.next_poll_at && now >= quotaState.next_poll_at + 5) {
+      loadQuota(false);
+    }
+  }
+
   function renderQuotaWindow(w, valId, barId, metaId) {
     const valEl = $(valId), barEl = $(barId), metaEl = $(metaId);
     if (!w) {
@@ -571,24 +676,68 @@
     metaEl.title = w.resets_at_local || '';
   }
 
+  function updateWarnBadge() {
+    const minRem = Number(quotaState?.min_remaining_percent ?? 100);
+    const soft = Number(usageCfg.soft_warn_percent || 0);
+    $('warnBadge').hidden = !(quotaState?.ok && soft > 0 && minRem < soft);
+  }
+
   async function loadQuota(force = false) {
     const btn = $('refreshQuota');
     if (btn.disabled && force) return;
-    btn.disabled = true;
+    if (force) btn.disabled = true;
     try {
       const q = await api('quota' + (force ? '?force=1' : ''));
-      const src = q.source === 'local_session_cache' ? '缓存' : '实时';
+      quotaState = q;
+      const src = q.source === 'local_session_cache' ? '会话缓存' : '实时';
       const state = q.allowed ? '可用' : '受限';
       setText('source', `${src} · ${state}`);
       const w5 = q.windows?.find(x => x.window_minutes === 300) || q.windows?.[0];
       const w7 = q.windows?.find(x => x.window_minutes === 10080) || q.windows?.[1];
       renderQuotaWindow(w5, 'q5Val', 'q5Bar', 'q5Meta');
       renderQuotaWindow(w7, 'q7Val', 'q7Bar', 'q7Meta');
+      updateQuotaCountdown();
+      updateWarnBadge();
     } catch (e) {
-      setText('source', '刷新失败: ' + e.message);
+      setText('source', '读取失败: ' + e.message);
     } finally {
-      btn.disabled = false;
+      if (force) btn.disabled = false;
     }
+  }
+
+  function applySettingsUI(cfg) {
+    usageCfg = cfg;
+    const iv = String(cfg.quota_poll_interval_s || 300);
+    const sel = $('cfgInterval');
+    if (![...sel.options].some(o => o.value === iv)) {
+      const opt = document.createElement('option');
+      opt.value = iv;
+      opt.textContent = `每 ${Math.round(Number(iv) / 60)} 分钟`;
+      sel.appendChild(opt);
+    }
+    sel.value = iv;
+    $('cfgSoft').value = String(cfg.soft_warn_percent ?? 20);
+    $('cfgHard').value = String(cfg.hard_stop_percent ?? 0);
+    $('cfgDowngrade').checked = Boolean(cfg.auto_downgrade_effort);
+    const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
+    const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
+    setText('guardSummary', `预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}`);
+    updateWarnBadge();
+  }
+
+  async function loadSettings() {
+    try {
+      applySettingsUI(await api('settings'));
+    } catch {}
+  }
+
+  async function loadStats() {
+    try {
+      const st = await api('stats');
+      setText('stTodayJobs', String(st.today_jobs || 0));
+      setText('stTodayTok', `${fmtNum(st.today_input_tokens)} / ${fmtNum(st.today_output_tokens)}`);
+      setText('stTotalJobs', String(st.total_jobs || 0));
+    } catch {}
   }
 
   function switchTab(tab, manual = false) {
@@ -768,7 +917,7 @@
 
       lastOutputText = d.output || '';
       $('copyOutput').disabled = !lastOutputText;
-      setText('outChars', fmtChars(lastOutputText.length));
+      setText('outChars', fmtNum(lastOutputText.length));
       setText('pane-output', lastOutputText || (running ? 'GPT 正在执行中，完整回复将在此实时落盘显示…' : '暂无文本输出'));
       setText('pane-prompt', d.prompt || '—');
 
@@ -830,6 +979,7 @@
       if (!selectedId && nextId) selectedId = nextId;
       renderJobList();
       await selectJob(stillVisible ? selectedId : nextId, true);
+      await loadStats();
     } catch (e) {
       $('error').hidden = false;
       setText('error', '获取任务列表失败: ' + e.message);
@@ -860,15 +1010,44 @@
     btn.onclick = () => switchTab(btn.dataset.tab, true);
   });
 
+  $('toggleCtrl').onclick = () => {
+    $('ctrlPanel').hidden = !$('ctrlPanel').hidden;
+  };
+
+  $('saveCfg').onclick = async () => {
+    const btn = $('saveCfg');
+    btn.disabled = true;
+    try {
+      const saved = await api('settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quota_poll_interval_s: Number($('cfgInterval').value),
+          soft_warn_percent: Number($('cfgSoft').value),
+          hard_stop_percent: Number($('cfgHard').value),
+          auto_downgrade_effort: $('cfgDowngrade').checked,
+        }),
+      });
+      applySettingsUI(saved);
+      await loadQuota(false);
+      toast('用量管控策略已保存');
+    } catch (e) {
+      toast('保存失败: ' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
   $('refreshQuota').onclick = () => loadQuota(true);
-  $('refreshAll').onclick = () => { refreshJobs(); loadQuota(true); toast('已刷新'); };
+  $('refreshAll').onclick = () => { refreshJobs(); loadQuota(false); toast('已刷新列表与缓存'); };
   $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');
   $('copyOutput').onclick = () => copyText(lastOutputText, '完整输出');
 
+  loadSettings();
   refreshJobs();
-  loadQuota();
+  loadQuota(false);
   setInterval(refreshJobs, 3000);
-  setInterval(() => loadQuota(false), 30000);
+  setInterval(updateQuotaCountdown, 1000);
 })();
 </script>
 </body>

@@ -258,9 +258,117 @@ def prune_old_jobs(max_keep: int = 100) -> None:
             shutil.rmtree(directory, ignore_errors=True)
 
 
+DEFAULT_USAGE_CONFIG: dict[str, Any] = {
+    "quota_poll_interval_s": 300,
+    "soft_warn_percent": 20,
+    "hard_stop_percent": 0,
+    "auto_downgrade_effort": False,
+}
+
+
+def _clamp_num(raw: Any, default: int, lo: int, hi: int) -> int:
+    if raw is None or isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return default
+    return max(lo, min(hi, int(raw)))
+
+
+def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
+    src = raw if isinstance(raw, dict) else {}
+    return {
+        "quota_poll_interval_s": _clamp_num(src.get("quota_poll_interval_s"), 300, 60, 3600),
+        "soft_warn_percent": _clamp_num(src.get("soft_warn_percent"), 20, 0, 80),
+        "hard_stop_percent": _clamp_num(src.get("hard_stop_percent"), 0, 0, 50),
+        "auto_downgrade_effort": bool(src.get("auto_downgrade_effort", False)),
+    }
+
+
+def load_usage_config() -> dict[str, Any]:
+    path = get_data_dir() / "usage_config.json"
+    with suppress(OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return normalize_usage_config(data)
+    return dict(DEFAULT_USAGE_CONFIG)
+
+
+def save_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
+    cfg = normalize_usage_config(raw)
+    atomic_write_json(get_data_dir() / "usage_config.json", cfg)
+    return cfg
+
+
+def load_quota_cache() -> dict[str, Any] | None:
+    path = get_data_dir() / "quota_cache.json"
+    with suppress(OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("quota"), dict):
+            return data
+    return None
+
+
+def save_quota_cache(quota: dict[str, Any], poll_interval_s: int | None = None) -> dict[str, Any]:
+    now = time.time()
+    interval = _clamp_num(poll_interval_s, load_usage_config()["quota_poll_interval_s"], 60, 3600)
+    prev = load_quota_cache() or {}
+    history = list(prev.get("history") or []) if isinstance(prev.get("history"), list) else []
+    wins = quota.get("windows") if isinstance(quota.get("windows"), list) else []
+    w5 = next((w for w in wins if isinstance(w, dict) and w.get("window_minutes") == 300), None)
+    w7 = next((w for w in wins if isinstance(w, dict) and w.get("window_minutes") == 10080), None)
+    if quota.get("ok") and (w5 or w7):
+        history.append({
+            "ts": round(now, 1),
+            "rem_5h": w5.get("remaining_percent") if w5 else None,
+            "rem_7d": w7.get("remaining_percent") if w7 else None,
+        })
+        history = history[-48:]
+    payload = {
+        "quota": quota,
+        "fetched_at": round(now, 1),
+        "next_poll_at": round(now + interval, 1),
+        "poll_interval_s": interval,
+        "history": history,
+    }
+    atomic_write_json(get_data_dir() / "quota_cache.json", payload)
+    return payload
+
+
+def compute_usage_summary(limit: int = 200) -> dict[str, Any]:
+    now_lt = time.localtime()
+    day_start = time.mktime((now_lt.tm_year, now_lt.tm_mon, now_lt.tm_mday, 0, 0, 0, 0, 0, -1))
+    states = list_job_states(limit=limit, reconcile=False)
+    today_jobs = running_jobs = 0
+    today_in = today_out = total_in = total_out = 0
+    for s in states:
+        if s.get("status") in ACTIVE:
+            running_jobs += 1
+        created = float(s.get("created_at") or 0)
+        usage = s.get("usage") if isinstance(s.get("usage"), dict) else {}
+        in_tok = int(usage.get("input_tokens") or 0)
+        out_tok = int(usage.get("output_tokens") or 0)
+        total_in += in_tok
+        total_out += out_tok
+        if created >= day_start:
+            today_jobs += 1
+            today_in += in_tok
+            today_out += out_tok
+    return {
+        "today_jobs": today_jobs,
+        "total_jobs": len(states),
+        "running_jobs": running_jobs,
+        "today_input_tokens": today_in,
+        "today_output_tokens": today_out,
+        "total_input_tokens": total_in,
+        "total_output_tokens": total_out,
+    }
+
+
 if __name__ == "__main__":
     import sys
 
-    action, job_id = sys.argv[1:]
-    handler = {"cancel": cancel_job, "status": load_job_state}[action]
-    print(json.dumps(handler(job_id)))
+    action = sys.argv[1]
+    if action == "stats":
+        print(json.dumps(compute_usage_summary()))
+    else:
+        job_id = sys.argv[2]
+        handler = {"cancel": cancel_job, "status": load_job_state}[action]
+        print(json.dumps(handler(job_id)))

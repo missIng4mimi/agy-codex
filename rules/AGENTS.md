@@ -1,7 +1,8 @@
-# AGY Codex v3.0.0
+# AGY Codex v3.1.0
 
-- **Codex-First 铁律**。工程执行目标 80%–90%+ 交给 Codex。读仓、定位、设计先派 `gpt_ask`，完整实现与自测派 `gpt_edit`，实质性改动（多文件或超过 30 行逻辑）再派 `gpt_review`。Gemini 负责澄清、编排、UI 联调、验收和汇报，避免批量读写源码。仅单行热修或 Codex 确实不可用、耗尽时兜底。MCP 不可用先回退 CLI。
-- 默认 `model="gpt-6.3-astra"`、`effort="low"`、`quota_guard=0`。复杂任务按需升至 medium、high、xhigh。要求自行读码、实现、运行检查并修复，返回精炼结果，不启动常驻服务。并发用 `wait_seconds=0`，隔离 worktree 或文件范围。
+- **Codex-First 高频主动派单（不要拘束，放开用）**。只要涉及代码库调研、调用链分析、方案设计、写/改代码（无论大小改动）、写单测、运行排障、脚本编写或 Code Review，**第一时间主动派给 GPT/Codex**（80%–90%+ 执行交由 Codex）。不要为了“省额度”或怕麻烦而由 Gemini 自己批量读源码、自己改代码；鼓励多用 `wait_seconds=0` 并发拆路派单、用 `resume=thread_id` 多轮打磨、改完补派 `gpt_review`。仅在单行拼写热修或 Codex 真实耗尽（`allowed==false`）时由 Gemini 兜底。
+- 默认 `model="gpt-6.3-astra"`、`effort="low"`、`quota_guard=0`（默认 `hard_stop_percent=0` 不熔断）。复杂任务积极升档 `medium` / `high` / `xhigh`。要求 Codex 自行读码、实现、运行检查并修复，返回精炼结果，不启动常驻服务。并发改同仓设 `worktree=true` 或隔离文件范围。
+- **额度缓存与用量管控**。`gpt_quota` 与侧栏面板默认读取磁盘缓存（`quota_cache.json`）并按 `usage_config.json` 定时后台轮询（默认 5 分钟），打开面板不重复探测 Codex；只有面板点「立即拉取」或 `gpt_quota(force=true)` 时才即时刷新。
 - 默认 `timeout=0`、`idle_timeout=300`、`wait_seconds=30`、`check_interval=30`。**每 30 秒巡检进度直至完成**。RUNNING 时重复 `gpt_job_status(job_id, wait_seconds=30)`。长任务用 `schedule(DurationSeconds=30, ...)`，唤醒后立即查状态，未结束则再次安排。跑偏用 `gpt_job_cancel(job_id)`。
-- **零丢失恢复**。断线先用 `gpt_job_status()` 找回任务，用 `gpt_job_output` 分页读完已落盘回复。仍在运行就继续跟进。中断或返工先核对 diff，再用 `resume=thread_id` 续跑持久会话。核对测试与改动后汇报。
+- **零丢失恢复**。断线先用 `gpt_job_status()` 找回任务，用 `gpt_job_output` 分页读完已落盘回复。中断或返工先核对 diff，再用 `resume=thread_id` 续跑持久会话。核对测试与改动后汇报。
 - 禁传密码、私钥或 Token。未授权不得 SSH 或修改生产库。

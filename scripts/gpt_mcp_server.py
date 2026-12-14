@@ -21,7 +21,7 @@ import gpt_job_store as store
 import gpt_worker  # noqa: E402
 
 SERVER_NAME = "agy-codex"
-SERVER_VERSION = "3.0.0"
+SERVER_VERSION = "3.1.0"
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
 _STDOUT_LOCK = threading.Lock()
@@ -57,8 +57,9 @@ def _tool(name, description, properties, *required):
 
 
 TOOLS = [
-    _tool("gpt_quota", "Check Codex OAuth quota and reset windows without token usage.",
-          {"min_remaining": dict(type="number")}),
+    _tool("gpt_quota", "Check Codex OAuth quota and reset windows (uses disk cache unless force=true).",
+          {"min_remaining": dict(type="number"),
+           "force": dict(type="boolean", default=False, description="Bypass disk cache and query live Codex quota.")}),
     _tool("gpt_models", "Check local Codex availability, authentication file and cached models.", {}),
     _tool("gpt_ask", "Delegate read-only analysis or debugging. Poll running jobs until completion.",
           {**COMMON, **SESSION}, "cwd", "prompt"),
@@ -238,11 +239,24 @@ def _format_quota_result(quota: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_quota(arguments: dict[str, Any]) -> dict[str, Any]:
-    codex = gpt_worker.find_codex_binary(use_cache=True)
-    if not codex:
-        return _text_result("ERROR: 未找到 codex.exe。", is_error=True)
-    env = gpt_worker.build_env(None, False)
-    quota = gpt_worker.probe_quota(codex, env, timeout=20)
+    force = bool(arguments.get("force", False))
+    cfg = store.load_usage_config()
+    quota: dict[str, Any] | None = None
+    if not force:
+        cached = store.load_quota_cache()
+        if cached and time.time() < float(cached.get("next_poll_at") or 0):
+            quota = dict(cached["quota"])
+            quota["from_disk_cache"] = True
+
+    if quota is None:
+        codex = gpt_worker.find_codex_binary(use_cache=True)
+        if not codex:
+            return _text_result("ERROR: 未找到 codex.exe。", is_error=True)
+        env = gpt_worker.build_env(None, False)
+        quota = gpt_worker.probe_quota(codex, env, timeout=20)
+        if quota.get("ok"):
+            store.save_quota_cache(quota, cfg["quota_poll_interval_s"])
+
     res = _format_quota_result(quota)
     min_rem = arguments.get("min_remaining")
     if isinstance(min_rem, (int, float)) and not isinstance(min_rem, bool):
@@ -292,12 +306,28 @@ def _handle_start_job(
         return _text_result("ERROR: 未找到 codex.exe。", is_error=True)
     env = gpt_worker.build_env(None, False)
 
-    quota_guard = arguments.get("quota_guard", 0)
-    if isinstance(quota_guard, (int, float)) and not isinstance(quota_guard, bool) and quota_guard > 0:
-        quota = gpt_worker.probe_quota(codex, env, timeout=20)
-        min_rem = float(quota.get("min_remaining_percent", 0.0))
-        if not quota.get("ok") or not quota.get("allowed") or min_rem < float(quota_guard):
-            msg = f"QUOTA_BLOCKED: remaining {min_rem}% < {quota_guard}%"
+    cfg = store.load_usage_config()
+    cached_entry = store.load_quota_cache()
+    cached_quota = cached_entry.get("quota") if isinstance(cached_entry, dict) else None
+
+    explicit_guard = arguments.get("quota_guard", 0)
+    has_explicit_guard = isinstance(explicit_guard, (int, float)) and not isinstance(explicit_guard, bool) and explicit_guard > 0
+    effective_guard = float(explicit_guard) if has_explicit_guard else float(cfg.get("hard_stop_percent", 0))
+
+    if effective_guard > 0:
+        fresh_enough = (
+            not has_explicit_guard
+            and cached_entry is not None
+            and isinstance(cached_quota, dict)
+            and cached_quota.get("ok")
+            and (time.time() - float(cached_entry.get("fetched_at") or 0)) < 900
+        )
+        quota = cached_quota if fresh_enough else gpt_worker.probe_quota(codex, env, timeout=20)
+        if not fresh_enough and isinstance(quota, dict) and quota.get("ok"):
+            store.save_quota_cache(quota, cfg["quota_poll_interval_s"])
+        min_rem = float((quota or {}).get("min_remaining_percent", 0.0))
+        if not (quota or {}).get("ok") or not (quota or {}).get("allowed") or min_rem < effective_guard:
+            msg = f"QUOTA_BLOCKED: remaining {min_rem}% < {effective_guard}%"
             return _text_result(msg[:500], is_error=True)
 
     timeout = _nonneg_int(arguments.get("timeout"), 0)
@@ -306,6 +336,9 @@ def _handle_start_job(
     interval = _clamp_int(arguments.get("check_interval"), 30, 10, 60)
     model = str(arguments.get("model") or "gpt-6.3-astra").strip()
     effort = str(arguments.get("effort") or "low").strip() or "low"
+    if cfg.get("auto_downgrade_effort") and isinstance(cached_quota, dict) and cached_quota.get("ok"):
+        if float(cached_quota.get("min_remaining_percent", 100.0)) < float(cfg.get("soft_warn_percent", 20)):
+            effort = {"xhigh": "high", "high": "medium"}.get(effort, effort)
     images = [str(i).strip() for i in (arguments.get("images") or []) if isinstance(i, str) and str(i).strip()]
 
     persist = bool(arguments.get("persist", True)) if mode != "review" else False
