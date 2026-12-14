@@ -1,22 +1,63 @@
-# AGY Codex v3.0.0
+<p align="center">
+  <img src="assets/logo.svg" width="84" height="84" alt="AGY Codex Logo" />
+</p>
 
-在 Antigravity 中通过本机 Codex 做只读调研、工作区编辑和 Git 审查。需要 Python 3.11+、已登录的 Codex 和用于侧栏的 Node.js。`mcp_config.json` 已使用 `PLUGIN_ROOT` 自动定位入口脚本，克隆或安装到任意插件目录即可直接使用。
+<h1 align="center">AGY Codex (v3.0.0)</h1>
 
-## 启动与跟进
+<p align="center">
+  Antigravity 原生插件：Codex-First 工程调度 · 每 30 秒巡检进度 · 零超时磁盘持久化 · Stop Hook 护航 · 实时侧栏监控面板
+</p>
 
-1. 用 `gpt_models()` 检查环境，按需用 `gpt_quota()` 查额度。向 `gpt_ask`、`gpt_edit` 或 `gpt_review` 传入绝对路径 `cwd`。前两者还需要 `prompt`。
-2. MCP 启动独立 Python worker，由它运行 Codex CLI。默认 `timeout=0`，总时长不限。连续 300 秒无活动才触发空闲超时。MCP 退出不会主动取消 worker。
-3. 默认 `wait_seconds=30`、`check_interval=30`。看到 `STATUS: RUNNING` 就重复调用 `gpt_job_status(job_id, wait_seconds=30)`。长任务可用宿主的 `schedule(DurationSeconds=30, ...)` 每次唤醒后立即查询，直到结束。取消用 `gpt_job_cancel(job_id)`。
+---
 
-## 输出与恢复
+## 核心特性
 
-每个任务在 `<数据目录>/jobs/<job_id>/` 保存指令 prompt.md、状态 state.json、事件摘要 events.jsonl 和完整回复 output.md。每收到一条完整回复就原子更新输出，5 秒心跳只更新状态。重启后用 `gpt_job_status()` 找回编号，调用 `gpt_job_output(job_id, offset=0, include_events=true)`，按返回的字符数翻页。已落盘内容在中断后仍可读取，尚未收到的内容无法恢复。新任务启动前保留最近 100 个已结束任务，重要结果请另存。
+- **Codex-First 分工**：调研定位（`gpt_ask`）、功能实现与自测（`gpt_edit`）、独立审查（`gpt_review`）交由本机 Codex CLI 执行，Gemini 负责澄清、编排与最终验收。
+- **永不超时丢内容**：
+  - 默认 `timeout=0`（只要 GPT 仍在持续活动就永不硬杀），`idle_timeout=300`（连续 5 分钟无输出才判定卡死）。
+  - Worker 以独立进程运行，MCP 重启或断线后后台任务继续执行。
+  - 每条完整回复实时写入 `<DATA_DIR>/jobs/<job_id>/output.md`，事件流落盘到 `events.jsonl`，支持 `gpt_job_output` 分页读取与 `resume=thread_id` 无缝续跑。
+- **每 30 秒巡检直至完成**：
+  - `wait_seconds=30`、`check_interval=30`，短轮询或通过 `schedule(DurationSeconds=30, ...)` 定时唤醒，直到任务进入终态。
+  - **Stop Hook 防提前结束**：同工作区仍有活跃 Worker 且尚未安排定时唤醒时，自动拦截提前结束并提示继续巡检。
+- **AGY Codex 侧栏实时监控面板**：
+  - 自动适配 Antigravity 明暗主题，每 3 秒刷新任务队列与事件流，每 30 秒探测 5 小时 / 7 天订阅额度，支持一键停止、复制 `thread_id` 与完整输出。
 
-数据目录依次取 `GPT_COMMANDER_DATA_DIR`、`PLUGIN_DATA`、`~/.gemini/antigravity/plugin_data/gpt-commander`。指令和输出以明文保存在本机，勿传入密钥。
+## 安装
 
-## 侧栏与排障
+将仓库克隆到 Antigravity 全局插件目录即可（`mcp_config.json` 已通过 `PLUGIN_ROOT` 自动定位脚本）：
 
-- 打开辅助面板 **AGY Codex**。任务每 3 秒更新，额度缓存 30 秒，可手动刷新。选中任务查看时间线和全文、复制 thread_id 或取消。
-- Stop hook 在同工作区仍有活跃 worker 且宿主完全空闲、因 NO_TOOL_CALL 停止时提醒继续巡检。达到 12 次后放行。它不能代替定时巡检。
-- 面板为空时核对 MCP、hook 和侧栏的数据目录。找不到 Codex 时运行 `python scripts/gpt_worker.py --check`，按需设置 `CODEX_CLI_PATH`。额度显示历史缓存时检查登录和网络。
-- 中断后先检查磁盘输出与实际 diff。持久化会话可用 `gpt_edit(cwd=原目录, prompt=剩余任务, resume=thread_id)` 续跑。Windows 编辑沿用 Codex 的 Windows 沙箱后端。若仍只读，请检查该后端已完成配置及工作区权限。
+```bash
+git clone https://github.com/yoursmistery-ui/agy-codex.git ~/.gemini/config/plugins/agy-codex
+```
+
+### 环境依赖
+
+- Python 3.11+
+- 已安装并登录的 Codex CLI（`codex.exe` / `codex`，支持 `CODEX_CLI_PATH` 指定路径）
+- Node.js 20+（用于侧栏监控面板）
+
+## 目录结构
+
+```text
+agy-codex/
+├── plugin.json                 # 插件清单 (v3.0.0)
+├── mcp_config.json             # MCP Server 配置 (PLUGIN_ROOT 可移植入口)
+├── hooks.json                  # Stop Hook 护航配置
+├── assets/logo.svg             # 插件矢量图标
+├── rules/AGENTS.md             # Codex-First 与 30s 巡检全局规则
+├── skills/agy-codex/SKILL.md   # 完整调度工作流与 CLI 回退指南
+├── scripts/
+│   ├── gpt_job_store.py        # 原子磁盘状态、PID 存活检测、分页输出读取
+│   ├── gpt_worker.py           # 独立 Worker 与断点续跑封装
+│   ├── gpt_mcp_server.py       # Stdio MCP 服务端
+│   ├── gpt_stop_hook.py        # Stop Hook 守护脚本
+│   └── gpt_quota.py            # 0-Token 订阅额度探针
+└── sidecars/gpt_monitor/       # Antigravity 侧栏监控面板
+```
+
+## 排障说明
+
+- 找不到 Codex 时运行 `python scripts/gpt_worker.py --check`，或设置 `CODEX_CLI_PATH`。
+- 额度显示「缓存」时检查本机 Codex 登录状态（`~/.codex/auth.json`）及网络代理。
+- 数据默认保存在 `~/.gemini/antigravity/plugin_data/gpt-commander/jobs/`（可通过 `GPT_COMMANDER_DATA_DIR` 或 `PLUGIN_DATA` 覆盖）。请勿向任务指令中传入密码、私钥或 Token。

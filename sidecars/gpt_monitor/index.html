@@ -46,6 +46,8 @@
   ::-webkit-scrollbar-thumb { background: rgba(128, 138, 154, 0.28); border-radius: 99px; }
   ::-webkit-scrollbar-thumb:hover { background: rgba(128, 138, 154, 0.45); }
 
+  .ico { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; }
+
   button {
     font: inherit;
     color: inherit;
@@ -112,6 +114,8 @@
     border-radius: var(--gc-radius);
     padding: 10px 12px;
     min-width: 0;
+    position: relative;
+    overflow: hidden;
   }
   .card-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -119,6 +123,19 @@
   }
   .card-title { font-size: 12px; font-weight: 650; color: var(--gc-text); display: flex; align-items: center; gap: 6px; }
   .sub { font-size: 11px; color: var(--gc-muted); font-weight: 400; }
+
+  /* Active shimmer strip */
+  .live-strip {
+    position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
+    background: linear-gradient(90deg, transparent, var(--gc-ok), #38bdf8, transparent);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s linear infinite;
+  }
+  .live-strip[hidden] { display: none; }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
 
   /* Quota Cards */
   .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -225,6 +242,7 @@
   .empty-state {
     padding: 24px 12px; text-align: center; color: var(--gc-muted); font-size: 12px;
     border: 1px dashed var(--gc-border); border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
   }
 
   /* Detail Panel */
@@ -266,6 +284,7 @@
   .tabs {
     display: flex; gap: 4px; margin-top: 10px;
     border-bottom: 1px solid var(--gc-border); padding-bottom: 6px;
+    flex-wrap: wrap;
   }
   .tab-btn {
     background: transparent; border: 1px solid transparent;
@@ -334,14 +353,23 @@
     </div>
     <div class="top-right">
       <span id="stamp" class="sync-time">--:--:--</span>
-      <button id="refreshAll" class="btn-ghost" title="立即刷新">↻ 刷新</button>
+      <button id="refreshAll" class="btn-ghost" title="立即刷新">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
+        刷新
+      </button>
     </div>
   </header>
 
   <section class="card">
     <div class="card-head">
-      <span class="card-title">Codex 订阅额度 <span id="source" class="sub">检测中…</span></span>
-      <button id="refreshQuota">刷新额度</button>
+      <span class="card-title">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 8l3-2.5"/></svg>
+        Codex 订阅额度 <span id="source" class="sub">检测中…</span>
+      </span>
+      <button id="refreshQuota">
+        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
+        刷新额度
+      </button>
     </div>
     <div class="quota-grid">
       <div class="q-box">
@@ -362,7 +390,10 @@
   <main class="workspace">
     <section class="card">
       <div class="card-head">
-        <span class="card-title">任务队列 <span id="jobCount" class="sub">0</span></span>
+        <span class="card-title">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 8h10M3 12h6"/></svg>
+          任务队列 <span id="jobCount" class="sub">0</span>
+        </span>
       </div>
       <div class="seg" role="tablist" aria-label="任务筛选">
         <button role="tab" data-filter="all" aria-selected="true">全部</button>
@@ -374,6 +405,7 @@
     </section>
 
     <section id="detail" class="card detail-wrap" hidden>
+      <div id="liveStrip" class="live-strip" hidden></div>
       <div class="detail-head">
         <div class="d-title-block">
           <div class="d-id-row">
@@ -383,9 +415,18 @@
           <div id="dMeta" class="d-sub"></div>
         </div>
         <div class="d-actions">
-          <button id="copyThread">复制 thread_id</button>
-          <button id="copyOutput">复制输出</button>
-          <button id="cancelDetail" class="btn-danger" hidden>停止任务</button>
+          <button id="copyThread">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
+            复制 thread_id
+          </button>
+          <button id="copyOutput">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5.5L12.5 5.5v8a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M9.5 2.5v3h3"/></svg>
+            复制输出
+          </button>
+          <button id="cancelDetail" class="btn-danger" hidden>
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" stroke="none"/></svg>
+            停止任务
+          </button>
         </div>
       </div>
 
@@ -399,9 +440,18 @@
       <div id="dErrors" class="err-box" hidden></div>
 
       <div class="tabs" role="tablist" aria-label="任务详情视图">
-        <button class="tab-btn" role="tab" data-tab="timeline" aria-selected="true">时间线 <span id="evCount" class="tab-badge">0</span></button>
-        <button class="tab-btn" role="tab" data-tab="output" aria-selected="false">完整输出</button>
-        <button class="tab-btn" role="tab" data-tab="prompt" aria-selected="false">任务指令</button>
+        <button class="tab-btn" role="tab" data-tab="timeline" aria-selected="true">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h2.5l1.5-4 2.5 8 1.8-4H14"/></svg>
+          时间线 <span id="evCount" class="tab-badge">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="output" aria-selected="false">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 7.5h10M3 11h6.5"/></svg>
+          完整输出 <span id="outChars" class="tab-badge">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="prompt" aria-selected="false">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l3 3-3 3M8.5 11h3.5"/></svg>
+          任务指令
+        </button>
       </div>
 
       <div id="pane-timeline" class="pane timeline"></div>
@@ -460,10 +510,37 @@
     return `${h}h ${rm}m`;
   }
 
+  function fmtChars(n) {
+    if (!n) return '0';
+    if (n < 1000) return String(n);
+    return (n / 1000).toFixed(1) + 'k';
+  }
+
   function baseName(p) {
     if (!p) return '—';
     const parts = String(p).replace(/[\\/]+$/, '').split(/[\\/]/);
     return parts[parts.length - 1] || p;
+  }
+
+  function makeEmpty(msg) {
+    const box = document.createElement('div');
+    box.className = 'empty-state';
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '22');
+    svg.setAttribute('height', '22');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.5');
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Zm4 4h8m-8 4h5');
+    path.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(path);
+    const span = document.createElement('span');
+    span.textContent = msg;
+    box.append(svg, span);
+    return box;
   }
 
   async function api(path, options) {
@@ -565,10 +642,7 @@
     setText('jobCount', `${filtered.length} / ${allJobs.length}`);
 
     if (!filtered.length) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = allJobs.length ? '当前筛选下无任务' : '暂无 GPT 后台任务记录';
-      list.replaceChildren(empty);
+      list.replaceChildren(makeEmpty(allJobs.length ? '当前筛选下无任务' : '暂无 GPT 后台任务记录'));
       return;
     }
 
@@ -648,15 +722,17 @@
       const d = await api('job?id=' + encodeURIComponent(id));
       if (seq !== detailSeq) return;
       const s = d.state;
+      const running = isActive(s);
 
       if (isNewSelection && !userPickedTab) {
-        switchTab(isActive(s) ? 'timeline' : 'output', false);
+        switchTab(running ? 'timeline' : 'output', false);
       }
 
+      $('liveStrip').hidden = !running;
       setText('dId', s.job_id);
       $('dPill').className = 'pill st-' + (s.status || 'cancelled');
       setText('dStatus', STATUS_TEXT[s.status] || s.status);
-      const idlePart = isActive(s) ? ` · 空闲 ${fmtDur(s.idle_s)}/${s.idle_timeout || 0}s` : '';
+      const idlePart = running ? ` · 空闲 ${fmtDur(s.idle_s)}/${s.idle_timeout || 0}s` : '';
       setText('dMeta', `${s.mode} · ${s.model || 'default'} (${s.effort || 'low'}) · 耗时 ${fmtDur(s.elapsed_s)}${idlePart}`);
 
       setText('dCwd', s.cwd || '—');
@@ -687,12 +763,13 @@
         setText(errBox, '');
       }
 
-      $('cancelDetail').hidden = !isActive(s);
+      $('cancelDetail').hidden = !running;
       $('cancelDetail').onclick = () => cancelById(s.job_id, $('cancelDetail'));
 
       lastOutputText = d.output || '';
       $('copyOutput').disabled = !lastOutputText;
-      setText('pane-output', lastOutputText || (isActive(s) ? 'GPT 正在执行中，完整回复将在此实时落盘显示…' : '暂无文本输出'));
+      setText('outChars', fmtChars(lastOutputText.length));
+      setText('pane-output', lastOutputText || (running ? 'GPT 正在执行中，完整回复将在此实时落盘显示…' : '暂无文本输出'));
       setText('pane-prompt', d.prompt || '—');
 
       const events = Array.isArray(d.events) ? d.events : [];
@@ -702,10 +779,7 @@
       if (tl.dataset.id !== id || tl.childElementCount !== events.length) {
         tl.dataset.id = id;
         if (!events.length) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = isActive(s) ? '等待事件流输出…' : '无事件记录';
-          tl.replaceChildren(empty);
+          tl.replaceChildren(makeEmpty(running ? '等待事件流输出…' : '无事件记录'));
         } else {
           tl.replaceChildren(...events.map(ev => {
             const row = document.createElement('div');
