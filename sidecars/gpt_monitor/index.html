@@ -470,6 +470,10 @@
         <input id="cfgDowngrade" type="checkbox" />
         低额度时自动降档 (xhigh→high→medium)
       </label>
+      <label class="ctrl-check">
+        <input id="cfgEnforce" type="checkbox" />
+        代码自动路由 (直改代码自动转派 GPT)
+      </label>
       <button id="saveCfg" class="btn-primary">保存策略</button>
     </div>
   </section>
@@ -577,7 +581,7 @@
   let lastOutputText = '';
   let lastThreadId = '';
   let quotaState = null;
-  let usageCfg = { quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0, auto_downgrade_effort: false };
+  let usageCfg = { quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0, auto_downgrade_effort: false, enforce_codex_edit: true };
 
   function toast(msg) {
     const el = $('toast');
@@ -719,9 +723,11 @@
     $('cfgSoft').value = String(cfg.soft_warn_percent ?? 20);
     $('cfgHard').value = String(cfg.hard_stop_percent ?? 0);
     $('cfgDowngrade').checked = Boolean(cfg.auto_downgrade_effort);
+    $('cfgEnforce').checked = cfg.enforce_codex_edit !== false;
     const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
     const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
-    setText('guardSummary', `预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}`);
+    const routeTxt = cfg.enforce_codex_edit !== false ? ' · 自动路由GPT' : ' · 手动路由';
+    setText('guardSummary', `预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}`);
     updateWarnBadge();
   }
 
@@ -1026,6 +1032,7 @@
           soft_warn_percent: Number($('cfgSoft').value),
           hard_stop_percent: Number($('cfgHard').value),
           auto_downgrade_effort: $('cfgDowngrade').checked,
+          enforce_codex_edit: $('cfgEnforce').checked,
         }),
       });
       applySettingsUI(saved);

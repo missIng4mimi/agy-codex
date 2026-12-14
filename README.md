@@ -2,16 +2,20 @@
   <img src="assets/logo.svg" width="84" height="84" alt="AGY Codex Logo" />
 </p>
 
-<h1 align="center">AGY Codex (v3.1.0)</h1>
+<h1 align="center">AGY Codex (v3.2.0)</h1>
 
 <p align="center">
-  Antigravity 原生插件：Codex-First 高频主动调度 · 磁盘额度缓存与定时轮询 · 用量管控 · 每 30 秒巡检进度 · 零超时落盘 · 实时侧栏监控面板
+  Antigravity 原生插件：三层 Hook 代码自动触发 · Codex-First 高频主动调度 · 磁盘额度缓存与定时轮询 · 用量管控 · 每 30 秒巡检 · 实时侧栏面板
 </p>
 
 ---
 
 ## 核心特性
 
+- **三层代码级自动触发（v3.2.0）**：
+  - **`PreInvocation` Hook**：首轮识别工程请求并自动注入 Codex 调度信号，若已有活跃后台任务则提醒复用 `job_id`。
+  - **`PreToolUse` Hook**：拦截直接修改源码文件的行为并自动转派 `gpt_edit`（自动放行文档、单行热修及额度耗尽兜底，可在侧栏一键开关「代码自动路由」）。
+  - **`Stop` Hook**：后台任务未完时拦截提前退出，确保每 30 秒巡检直到完成。
 - **Codex-First 高频主动派单**：调研定位（`gpt_ask`）、功能实现与自测（`gpt_edit`）、独立审查（`gpt_review`）第一时间交由本机 Codex CLI 执行，鼓励多路并发与 `resume=thread_id` 多轮打磨。
 - **磁盘额度缓存与定时轮询（v3.1.0）**：
   - 额度信息持久化在 `<DATA_DIR>/quota_cache.json`，打开侧栏或调用 `gpt_quota` 优先秒读缓存，**不再每次点开都重复拉取 Codex**。
@@ -41,9 +45,9 @@ git clone https://github.com/missIng4mimi/agy-codex.git ~/.gemini/config/plugins
 
 ```text
 agy-codex/
-├── plugin.json                 # 插件清单 (v3.1.0)
+├── plugin.json                 # 插件清单 (v3.2.0)
 ├── mcp_config.json             # MCP Server 配置 (PLUGIN_ROOT 可移植入口)
-├── hooks.json                  # Stop Hook 护航配置
+├── hooks.json                  # PreToolUse / PreInvocation / Stop 三层 Hook 配置
 ├── assets/logo.svg             # 插件矢量图标
 ├── rules/AGENTS.md             # Codex-First 高频主动调度与 30s 巡检规则
 ├── skills/agy-codex/SKILL.md   # 完整调度工作流与 CLI 回退指南
@@ -51,6 +55,8 @@ agy-codex/
 │   ├── gpt_job_store.py        # 磁盘状态、额度缓存、用量配置与分页输出读取
 │   ├── gpt_worker.py           # 独立 Worker 与断点续跑封装
 │   ├── gpt_mcp_server.py       # Stdio MCP 服务端
+│   ├── gpt_pretool_hook.py     # PreToolUse 代码自动路由脚本
+│   ├── gpt_preinvocation_hook.py # PreInvocation 首轮路由脚本
 │   ├── gpt_stop_hook.py        # Stop Hook 守护脚本
 │   └── gpt_quota.py            # 0-Token 订阅额度探针
 └── sidecars/gpt_monitor/       # Antigravity 侧栏监控面板（含定时轮询与用量管控）

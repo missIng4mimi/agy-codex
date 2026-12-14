@@ -263,6 +263,7 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "soft_warn_percent": 20,
     "hard_stop_percent": 0,
     "auto_downgrade_effort": False,
+    "enforce_codex_edit": True,
 }
 
 
@@ -279,6 +280,7 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "soft_warn_percent": _clamp_num(src.get("soft_warn_percent"), 20, 0, 80),
         "hard_stop_percent": _clamp_num(src.get("hard_stop_percent"), 0, 0, 50),
         "auto_downgrade_effort": bool(src.get("auto_downgrade_effort", False)),
+        "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
     }
 
 

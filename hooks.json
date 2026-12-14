@@ -7,5 +7,26 @@
         "timeout": 10
       }
     ]
+  },
+  "gpt-code-auto-route": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/gpt_pretool_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python scripts/gpt_preinvocation_hook.py",
+        "timeout": 10
+      }
+    ]
   }
 }

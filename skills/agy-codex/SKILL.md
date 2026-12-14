@@ -3,7 +3,7 @@ name: agy-codex
 description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码库调研、设计、开发、自测、审查、后台进度巡检、用量管控与中断恢复。适用于所有工程与 GPT/Codex 任务。
 ---
 
-# AGY Codex v3.1.0
+# AGY Codex v3.2.0
 
 ## Codex-First 高频主动派单（不要拘束）
 
@@ -22,7 +22,14 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码�
 | `gpt_quota(force?)` | 查 5h/7d 剩余额度（默认读磁盘缓存，仅 `force=true` 时即时探测） |
 | `gpt_models()` | 检查本机 Codex CLI、登录态与可用模型 |
 
-## 额度缓存与用量管控（v3.1.0）
+## 三层代码级自动路由（v3.2.0 Hooks）
+
+除保留本 `SKILL.md` 作为完整操作手册外，插件通过 [hooks.json](../../hooks.json) 在代码层自动触发并护航 GPT 调度：
+1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：每轮对话首次调用模型前运行，若当前工作区已有活跃 GPT 任务则提醒继续跟进；若识别到工程关键词则自动注入 Codex 优先路由指令。
+2. **`PreToolUse`（`gpt_pretool_hook.py`）**：拦截直接针对业务代码文件（`.py`/`.ts`/`.js`/`.go` 等）的 `edit_file`/`write_file`，引导转派 `gpt_edit`；自动放行文档（`.md`/`.txt`）、`.gemini`/`.agents`/Artifact 目录、单行拼写热修，以及额度耗尽或在侧栏关闭「代码自动路由」时的兜底修改。
+3. **`Stop`（`gpt_stop_hook.py`）**：工作区仍有活跃后台任务且未设置 `schedule` 时拦截提前结束并提醒继续巡检。
+
+## 额度缓存与用量管控（v3.1.0+）
 
 - **不反复拉取**：侧栏面板与 `gpt_quota` 默认读取 `<DATA_DIR>/quota_cache.json` 磁盘缓存；侧栏仅按设定的定时间隔（默认 **5 分钟**）在后台静默轮询一次，每次打开面板秒开缓存、不重复调用 Codex。
 - **用量统计与策略控制**：侧栏「用量统计与管控」展示今日任务数、今日输入/输出 Token 与累计任务数，可在面板内直接调整：
