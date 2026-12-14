@@ -1,0 +1,13 @@
+{
+  "name": "gpt-commander",
+  "displayName": "GPT Commander",
+  "version": "3.0.0",
+  "logo": "assets/logo.svg",
+  "repository": "https://github.com/yoursmistery-ui/gpt-commander",
+  "description": "通过本机 Codex 执行调研、开发和审查。后台任务独立运行，逐条保存回复，每 30 秒跟进，支持重启后恢复和侧栏监控。",
+  "suggestedPrompts": [
+    "检查 GPT 额度和可用模型",
+    "请 GPT 审查当前变更，每 30 秒跟进直到完成",
+    "找回最近的 GPT 任务并读取完整输出"
+  ]
+}

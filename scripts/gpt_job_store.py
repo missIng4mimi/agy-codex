@@ -1,0 +1,266 @@
+"""Durable job records shared by the worker, MCP server and Stop hook."""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+import uuid
+from collections import deque
+from contextlib import suppress
+from pathlib import Path
+from typing import Any
+
+ACTIVE = ("pending", "running")
+
+
+def get_data_dir() -> Path:
+    root = Path(os.getenv("GPT_COMMANDER_DATA_DIR") or os.getenv("PLUGIN_DATA")
+                or Path.home() / ".gemini" / "antigravity" / "plugin_data" / "gpt-commander").resolve()
+    (root / "jobs").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def get_jobs_dir() -> Path:
+    return get_data_dir() / "jobs"
+
+
+def _directory(job_id: str) -> Path | None:
+    if not isinstance(job_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", job_id):
+        return None
+    path = get_jobs_dir() / job_id
+    try:
+        if path.resolve() != path:
+            return None
+        for name in ("state.json", "output.md", "events.jsonl", "prompt.md", "cancel.flag"):
+            if (path / name).is_symlink():
+                return None
+    except (OSError, RuntimeError):
+        return None
+    return path
+
+
+def is_pid_alive(pid: int | None) -> bool:
+    if type(pid) is not int or not 0 < pid <= 0x7fffffff:
+        return False
+    if os.name == "nt":
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return ctypes.get_last_error() == 5
+        try:
+            code = ctypes.c_ulong()
+            if not kernel.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code)):
+                return ctypes.get_last_error() == 5
+            return code.value == 259
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def kill_pid_tree(pid: int | None) -> None:
+    if not pid or pid <= 0 or pid == os.getpid():
+        return
+    with suppress(OSError, subprocess.TimeoutExpired):
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], timeout=5,
+                           capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            target = -pid if os.getpgid(pid) == pid else pid
+            os.kill(target, signal.SIGTERM)
+            time.sleep(0.15)
+            os.kill(target, signal.SIGKILL)
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        with tmp.open("w", encoding="utf-8", newline="") as out:
+            out.write(text)
+            out.flush()
+            os.fsync(out.fileno())
+        for attempt in range(7):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 6:
+                    raise
+                time.sleep(0.02)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
+    atomic_write_text(path, json.dumps(data, ensure_ascii=False))
+
+
+def append_event_jsonl(events_path: Path, elapsed_s: float, text: str) -> None:
+    event = dict(ts=time.time(), elapsed_s=round(elapsed_s, 1), text=text)
+    with events_path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(event, ensure_ascii=False) + "\n")
+        out.flush()
+
+
+def create_job_dir(mode: str, cwd: str, prompt: str, model: str = "", effort: str = "low",
+                   timeout: int = 0, idle_timeout: int = 300,
+                   check_interval: int = 30) -> tuple[str, Path, dict[str, Any]]:
+    job_id = "gpt-" + uuid.uuid4().hex[:16]
+    directory = get_jobs_dir() / job_id
+    directory.mkdir(mode=0o700)
+    atomic_write_text(directory / "prompt.md", prompt)
+    now = time.time()
+    state = dict(
+        job_id=job_id, ok=False, status="pending", returncode=None, mode=mode, cwd=str(cwd),
+        model=model, effort=effort, timeout=timeout, idle_timeout=idle_timeout,
+        check_interval=check_interval, created_at=now, updated_at=now, started_at=None,
+        finished_at=None, last_activity_at=None, elapsed_s=0.0, idle_s=0.0,
+        worker_pid=None, codex_pid=None, thread_id="", prompt_preview=" ".join(prompt.split())[:240],
+        recent_events=[], files_changed=[], errors=[], usage={}, response_chars=0, response_preview="",
+        response_file=str(directory / "output.md"), events_file=str(directory / "events.jsonl"),
+        prompt_file=str(directory / "prompt.md"),
+    )
+    atomic_write_json(directory / "state.json", state)
+    return job_id, directory, state
+
+
+def _read(directory: Path) -> dict[str, Any] | None:
+    try:
+        state = json.loads((directory / "state.json").read_text(encoding="utf-8"))
+        if isinstance(state, dict) and state.get("job_id") == directory.name and state.get("status"):
+            return state
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _times(state, now):
+    start = state.get("started_at")
+    if start:
+        state["elapsed_s"] = round(max(0., now - float(start)), 1)
+        state["idle_s"] = round(max(0., now - float(state.get("last_activity_at") or start)), 1)
+
+
+def finish(directory, state, status, error=""):
+    now = time.time()
+    _times(state, now)
+    state.update(status=status, ok=status == "completed", finished_at=now, updated_at=now)
+    if error:
+        state.setdefault("errors", []).append(error)
+    atomic_write_json(directory / "state.json", state)
+    return state
+
+
+def load_job_state(job_id: str, *, reconcile: bool = True) -> dict[str, Any] | None:
+    directory = _directory(job_id)
+    state = _read(directory) if directory else None
+    if not reconcile or not state or state["status"] not in ACTIVE:
+        return state
+    now = time.time()
+    _times(state, now)
+    pid = state.get("worker_pid")
+    created = float(state.get("created_at") or 0)
+    if pid and now - float(state.get("started_at") or created) > 3 and not is_pid_alive(pid):
+        state = _read(directory)
+        if not state or state["status"] not in ACTIVE or state.get("worker_pid") != pid:
+            return state
+        if (directory / "cancel.flag").exists():
+            return finish(directory, state, "cancelled", "" if state.get("errors") else "任务已取消（worker 已退出）")
+        if state.get("returncode") == 0:
+            return finish(directory, state, "completed")
+        return finish(directory, state, "failed", "" if state.get("errors") else
+                      "Worker 进程已意外退出，已从磁盘保留已生成内容。")
+    if pid is None and now - created > 15:
+        state = _read(directory)
+        if state and state["status"] in ACTIVE and state.get("worker_pid") is None:
+            return finish(directory, state, "failed", "Worker 启动超时（未上报 PID）。")
+    return state
+
+
+def list_job_states(limit: int = 50, *, reconcile: bool = True) -> list[dict[str, Any]]:
+    states = [s for path in get_jobs_dir().iterdir() if path.is_dir()
+              if (s := load_job_state(path.name, reconcile=reconcile))]
+    return sorted(states, key=lambda s: s.get("created_at", 0), reverse=True)[:max(0, limit)]
+
+
+def read_job_output(job_id: str, offset: int = 0, limit: int = 24000) -> dict[str, Any]:
+    directory = _directory(job_id)
+    if not directory or not _read(directory):
+        return dict(ok=False, job_id=job_id, error="Unknown job_id")
+    path = directory / "output.md"
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    offset = max(0, offset)
+    content = text[offset:offset + max(1, limit)]
+    return dict(ok=True, job_id=job_id, total_chars=len(text), offset=offset,
+                returned_chars=len(content), has_more=offset + len(content) < len(text),
+                content=content, output_file=str(path))
+
+
+def read_job_events(job_id: str, tail: int = 50) -> list[dict[str, Any]]:
+    directory = _directory(job_id)
+    events = deque(maxlen=max(0, tail))
+    if directory:
+        with suppress(FileNotFoundError):
+            with (directory / "events.jsonl").open(encoding="utf-8", errors="replace") as stream:
+                for line in stream:
+                    with suppress(ValueError):
+                        event = json.loads(line)
+                        if isinstance(event, dict):
+                            events.append(event)
+    return list(events)
+
+
+def cancel_job(job_id: str, reason: str = "用户主动终止任务。") -> dict[str, Any] | None:
+    state = load_job_state(job_id)
+    if not state or state["status"] not in ACTIVE:
+        return state
+    directory = _directory(job_id)
+    atomic_write_text(directory / "cancel.flag", reason)
+    # Let the worker terminate its own child and drain the output pipe first.
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        state = _read(directory) or state
+        if state["status"] not in ACTIVE:
+            return state
+        if state.get("worker_pid") and not is_pid_alive(state["worker_pid"]):
+            break
+        time.sleep(.05)
+    if is_pid_alive(state.get("worker_pid")):
+        if os.name != "nt" and is_pid_alive(state.get("codex_pid")):
+            kill_pid_tree(state["codex_pid"])
+        kill_pid_tree(state["worker_pid"])
+        if is_pid_alive(state["worker_pid"]):
+            return load_job_state(job_id)
+    state = _read(directory) or state
+    if state["status"] in ACTIVE:
+        return finish(directory, state, "cancelled", reason)
+    return state
+
+
+def prune_old_jobs(max_keep: int = 100) -> None:
+    finished = [s for s in list_job_states(2**31) if s["status"] not in ACTIVE]
+    finished.sort(key=lambda s: s.get("finished_at") or s["created_at"], reverse=True)
+    for state in finished[max(0, max_keep):]:
+        directory = _directory(state["job_id"])
+        if directory and directory.parent == get_jobs_dir():
+            shutil.rmtree(directory, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    import sys
+
+    action, job_id = sys.argv[1:]
+    handler = {"cancel": cancel_job, "status": load_job_state}[action]
+    print(json.dumps(handler(job_id)))

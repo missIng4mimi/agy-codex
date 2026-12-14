@@ -1,0 +1,11 @@
+{
+  "gpt-running-job-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python scripts/gpt_stop_hook.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

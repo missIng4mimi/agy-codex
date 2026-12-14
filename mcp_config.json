@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "gpt-commander": {
+      "command": "python",
+      "args": [
+        "-u",
+        "-c",
+        "import os, runpy; runpy.run_path(os.path.join(os.environ.get('PLUGIN_ROOT', '.'), 'scripts', 'gpt_mcp_server.py'), run_name='__main__')"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GPT Commander</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg" />
+<script src="/preload.js"></script>
+<style>
+  :root {
+    --gc-bg: var(--background, #f6f8fb);
+    --gc-card: var(--card, #ffffff);
+    --gc-surface: var(--muted, #eef2f6);
+    --gc-border: var(--card-border, var(--border, rgba(128, 138, 154, 0.22)));
+    --gc-text: var(--foreground, #151b26);
+    --gc-muted: var(--muted-foreground, #647084);
+    --gc-accent: var(--primary, #0f766e);
+    --gc-accent-soft: rgba(15, 118, 110, 0.12);
+    --gc-ok: #10b981;
+    --gc-ok-soft: rgba(16, 185, 129, 0.14);
+    --gc-warn: #f59e0b;
+    --gc-warn-soft: rgba(245, 158, 11, 0.14);
+    --gc-danger: #ef4444;
+    --gc-danger-soft: rgba(239, 68, 68, 0.12);
+    --gc-info: #3b82f6;
+    --gc-info-soft: rgba(59, 130, 246, 0.12);
+    --gc-neutral: #6b7280;
+    --gc-neutral-soft: rgba(107, 114, 128, 0.14);
+    --gc-radius: 10px;
+    --gc-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--gc-bg);
+    color: var(--gc-text);
+    font: 12.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 12px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(128, 138, 154, 0.28); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(128, 138, 154, 0.45); }
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: var(--gc-surface);
+    border: 1px solid var(--gc-border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background .15s, border-color .15s, opacity .15s;
+    user-select: none;
+  }
+  button:hover:not(:disabled) { border-color: var(--gc-accent); background: var(--gc-card); }
+  button:focus-visible { outline: 2px solid var(--gc-accent); outline-offset: 1px; }
+  button:disabled { opacity: .48; cursor: not-allowed; }
+
+  .btn-ghost { background: transparent; border-color: transparent; padding: 4px 7px; color: var(--gc-muted); }
+  .btn-ghost:hover:not(:disabled) { background: var(--gc-surface); border-color: var(--gc-border); color: var(--gc-text); }
+  .btn-danger { color: var(--gc-danger); background: var(--gc-danger-soft); border-color: rgba(239, 68, 68, 0.25); }
+  .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); border-color: var(--gc-danger); }
+
+  .app { display: flex; flex-direction: column; gap: 10px; max-width: 1180px; margin: 0 auto; }
+
+  /* Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 2px 2px 4px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand img { width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; }
+  .brand h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+  .top-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .sync-time { font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); }
+
+  /* Status Pill */
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    line-height: 1.4; white-space: nowrap;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .st-running, .st-pending { background: var(--gc-ok-soft); color: var(--gc-ok); }
+  .st-running .dot, .st-pending .dot { background: var(--gc-ok); animation: pulse 1.6s ease-in-out infinite; }
+  .st-completed { background: var(--gc-info-soft); color: var(--gc-info); }
+  .st-completed .dot { background: var(--gc-info); }
+  .st-failed, .st-timeout, .st-idle_timeout { background: var(--gc-danger-soft); color: var(--gc-danger); }
+  .st-failed .dot, .st-timeout .dot, .st-idle_timeout .dot { background: var(--gc-danger); }
+  .st-cancelled { background: var(--gc-neutral-soft); color: var(--gc-neutral); }
+  .st-cancelled .dot { background: var(--gc-neutral); }
+  .st-idle { background: var(--gc-surface); color: var(--gc-muted); border: 1px solid var(--gc-border); }
+  .st-idle .dot { background: var(--gc-muted); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .4; transform: scale(.78); }
+  }
+
+  /* Card */
+  .card {
+    background: var(--gc-card);
+    border: 1px solid var(--gc-border);
+    border-radius: var(--gc-radius);
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .card-title { font-size: 12px; font-weight: 650; color: var(--gc-text); display: flex; align-items: center; gap: 6px; }
+  .sub { font-size: 11px; color: var(--gc-muted); font-weight: 400; }
+
+  /* Quota Cards */
+  .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .q-box {
+    background: var(--gc-surface);
+    border: 1px solid var(--gc-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .q-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .q-label { font-size: 12px; color: var(--gc-text); font-weight: 600; }
+  .q-val { font-size: 15px; font-weight: 700; font-family: var(--gc-mono); }
+  .q-ok { color: var(--gc-ok); }
+  .q-warn { color: var(--gc-warn); }
+  .q-low { color: var(--gc-danger); }
+  .bar-track {
+    height: 6px; border-radius: 99px;
+    background: rgba(128, 138, 154, 0.24);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 99px; width: 0%;
+    transition: width .35s ease, background-color .25s ease;
+  }
+  .fill-ok { background: var(--gc-ok); }
+  .fill-warn { background: var(--gc-warn); }
+  .fill-low { background: var(--gc-danger); }
+  .q-meta { font-size: 11.5px; color: var(--gc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Error Banner */
+  .banner-err {
+    padding: 8px 10px; border-radius: 8px;
+    background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--gc-danger); font-size: 12px;
+  }
+  .banner-err[hidden] { display: none; }
+
+  /* Main Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  @media (min-width: 720px) {
+    .workspace { grid-template-columns: minmax(250px, 34%) minmax(0, 1fr); }
+  }
+
+  /* Filter Segmented Control */
+  .seg {
+    display: inline-flex; gap: 2px; padding: 2px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
+    width: 100%;
+  }
+  .seg button {
+    flex: 1; justify-content: center; border: 0; background: transparent;
+    padding: 4px 6px; font-size: 11.5px; color: var(--gc-muted); border-radius: 6px;
+  }
+  .seg button[aria-selected="true"] {
+    background: var(--gc-card); color: var(--gc-text); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  /* Job List */
+  .job-list {
+    display: flex; flex-direction: column; gap: 6px;
+    margin-top: 8px; max-height: 36vh; overflow-y: auto; padding-right: 2px;
+  }
+  @media (min-width: 720px) { .job-list { max-height: calc(100vh - 235px); } }
+
+  .job-item {
+    border: 1px solid var(--gc-border);
+    background: var(--gc-bg);
+    border-radius: 8px;
+    padding: 8px 9px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .job-item:hover { border-color: rgba(15, 118, 110, 0.45); background: var(--gc-card); }
+  .job-item[aria-selected="true"] {
+    background: var(--gc-card);
+    border-color: var(--gc-accent);
+    box-shadow: inset 3px 0 0 var(--gc-accent);
+  }
+  .j-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .j-tags { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
+  .mode-tag {
+    font-family: var(--gc-mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
+    padding: 1px 5px; border-radius: 4px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border); color: var(--gc-text);
+  }
+  .j-time { font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); white-space: nowrap; }
+  .j-prompt {
+    font-size: 12px; color: var(--gc-text);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.4;
+  }
+  .j-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .j-cwd { font-size: 11px; color: var(--gc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .j-cancel { padding: 2px 7px; font-size: 11px; }
+
+  .empty-state {
+    padding: 24px 12px; text-align: center; color: var(--gc-muted); font-size: 12px;
+    border: 1px dashed var(--gc-border); border-radius: 8px;
+  }
+
+  /* Detail Panel */
+  .detail-wrap[hidden] { display: none; }
+  .detail-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--gc-border);
+  }
+  .d-title-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .d-id-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .d-id { font-family: var(--gc-mono); font-size: 13px; font-weight: 700; }
+  .d-sub { font-size: 11.5px; color: var(--gc-muted); font-family: var(--gc-mono); }
+  .d-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: 76px minmax(0, 1fr);
+    gap: 5px 10px; margin-top: 9px; font-size: 11.5px;
+  }
+  .m-key { color: var(--gc-muted); font-weight: 600; padding-top: 1px; }
+  .m-val {
+    font-family: var(--gc-mono); font-size: 11.5px; color: var(--gc-text);
+    word-break: break-all;
+  }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .file-chip {
+    font-family: var(--gc-mono); font-size: 11px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    border-radius: 5px; padding: 1px 6px;
+  }
+
+  .err-box {
+    margin-top: 9px; padding: 8px 10px; border-radius: 7px;
+    background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.25);
+    color: var(--gc-danger); font-family: var(--gc-mono); font-size: 11.5px; white-space: pre-wrap;
+  }
+  .err-box[hidden] { display: none; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 4px; margin-top: 10px;
+    border-bottom: 1px solid var(--gc-border); padding-bottom: 6px;
+  }
+  .tab-btn {
+    background: transparent; border: 1px solid transparent;
+    color: var(--gc-muted); padding: 4px 10px; font-size: 12px; font-weight: 600;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: var(--gc-accent-soft); color: var(--gc-accent); border-color: rgba(15, 118, 110, 0.25);
+  }
+  .tab-badge {
+    font-family: var(--gc-mono); font-size: 10.5px;
+    padding: 0 5px; border-radius: 99px;
+    background: rgba(128, 138, 154, 0.16); color: inherit;
+  }
+
+  .pane { margin-top: 8px; }
+  .pane[hidden] { display: none; }
+
+  .timeline {
+    max-height: 46vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 5px;
+    padding-right: 3px;
+  }
+  .ev {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 5px 8px; border-radius: 6px;
+    background: var(--gc-surface); border-left: 3px solid var(--gc-border);
+    font-size: 11.5px; line-height: 1.45;
+  }
+  .ev-cmd { border-left-color: var(--gc-info); }
+  .ev-file { border-left-color: var(--gc-warn); }
+  .ev-reply { border-left-color: var(--gc-ok); }
+  .ev-err { border-left-color: var(--gc-danger); background: var(--gc-danger-soft); }
+  .ev-ts {
+    font-family: var(--gc-mono); font-size: 10.5px; color: var(--gc-muted);
+    white-space: nowrap; flex-shrink: 0; padding-top: 1px;
+  }
+  .ev-txt { font-family: var(--gc-mono); white-space: pre-wrap; word-break: break-word; }
+
+  .code-pane {
+    max-height: 48vh; overflow-y: auto;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    border-radius: 8px; padding: 10px;
+    font-family: var(--gc-mono); font-size: 12px; line-height: 1.55;
+    white-space: pre-wrap; user-select: text;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; right: 14px; bottom: 14px; z-index: 99;
+    background: var(--gc-text); color: var(--gc-bg);
+    padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    opacity: 0; transform: translateY(6px); pointer-events: none;
+    transition: opacity .18s, transform .18s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.svg" alt="GPT Commander" />
+      <h1>GPT Commander</h1>
+      <span id="livePill" class="pill st-idle"><span class="dot"></span><span id="liveText">空闲</span></span>
+    </div>
+    <div class="top-right">
+      <span id="stamp" class="sync-time">--:--:--</span>
+      <button id="refreshAll" class="btn-ghost" title="立即刷新">↻ 刷新</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="card-title">Codex 订阅额度 <span id="source" class="sub">检测中…</span></span>
+      <button id="refreshQuota">刷新额度</button>
+    </div>
+    <div class="quota-grid">
+      <div class="q-box">
+        <div class="q-row"><span class="q-label">5 小时窗口</span><span id="q5Val" class="q-val">—</span></div>
+        <div class="bar-track"><div id="q5Bar" class="bar-fill"></div></div>
+        <div id="q5Meta" class="q-meta">等待检测</div>
+      </div>
+      <div class="q-box">
+        <div class="q-row"><span class="q-label">7 天窗口</span><span id="q7Val" class="q-val">—</span></div>
+        <div class="bar-track"><div id="q7Bar" class="bar-fill"></div></div>
+        <div id="q7Meta" class="q-meta">等待检测</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="error" class="banner-err" role="alert" hidden></div>
+
+  <main class="workspace">
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">任务队列 <span id="jobCount" class="sub">0</span></span>
+      </div>
+      <div class="seg" role="tablist" aria-label="任务筛选">
+        <button role="tab" data-filter="all" aria-selected="true">全部</button>
+        <button role="tab" data-filter="running" aria-selected="false">运行中</button>
+        <button role="tab" data-filter="completed" aria-selected="false">已完成</button>
+        <button role="tab" data-filter="issue" aria-selected="false">异常</button>
+      </div>
+      <div id="jobs" class="job-list"></div>
+    </section>
+
+    <section id="detail" class="card detail-wrap" hidden>
+      <div class="detail-head">
+        <div class="d-title-block">
+          <div class="d-id-row">
+            <span id="dId" class="d-id"></span>
+            <span id="dPill" class="pill"><span class="dot"></span><span id="dStatus"></span></span>
+          </div>
+          <div id="dMeta" class="d-sub"></div>
+        </div>
+        <div class="d-actions">
+          <button id="copyThread">复制 thread_id</button>
+          <button id="copyOutput">复制输出</button>
+          <button id="cancelDetail" class="btn-danger" hidden>停止任务</button>
+        </div>
+      </div>
+
+      <div class="meta-grid">
+        <span class="m-key">工作目录</span><span id="dCwd" class="m-val"></span>
+        <span class="m-key">会话 ID</span><span id="dThread" class="m-val"></span>
+        <span class="m-key">变更文件</span><div id="dFiles" class="m-val chip-list"></div>
+        <span class="m-key">输出文件</span><span id="dPath" class="m-val"></span>
+      </div>
+
+      <div id="dErrors" class="err-box" hidden></div>
+
+      <div class="tabs" role="tablist" aria-label="任务详情视图">
+        <button class="tab-btn" role="tab" data-tab="timeline" aria-selected="true">时间线 <span id="evCount" class="tab-badge">0</span></button>
+        <button class="tab-btn" role="tab" data-tab="output" aria-selected="false">完整输出</button>
+        <button class="tab-btn" role="tab" data-tab="prompt" aria-selected="false">任务指令</button>
+      </div>
+
+      <div id="pane-timeline" class="pane timeline"></div>
+      <pre id="pane-output" class="pane code-pane" hidden></pre>
+      <pre id="pane-prompt" class="pane code-pane" hidden></pre>
+    </section>
+  </main>
+</div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+(() => {
+  const request = window.sidecar?.fetch || fetch;
+  const $ = id => document.getElementById(id);
+  const isActive = s => s && (s.status === 'running' || s.status === 'pending');
+
+  const STATUS_TEXT = {
+    pending: '启动中',
+    running: '运行中',
+    completed: '已完成',
+    failed: '失败',
+    timeout: '总超时',
+    idle_timeout: '空闲超时',
+    cancelled: '已取消',
+  };
+
+  let allJobs = [];
+  let filter = 'all';
+  let selectedId = '';
+  let activeTab = 'timeline';
+  let userPickedTab = false;
+  let busy = false;
+  let detailSeq = 0;
+  let lastOutputText = '';
+  let lastThreadId = '';
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function setText(el, val) {
+    if (typeof el === 'string') el = $(el);
+    if (el && el.textContent !== val) el.textContent = val;
+  }
+
+  function fmtDur(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    if (s < 60) return s + 's';
+    const m = Math.floor(s / 60), r = s % 60;
+    if (m < 60) return `${m}m ${r}s`;
+    const h = Math.floor(m / 60), rm = m % 60;
+    return `${h}h ${rm}m`;
+  }
+
+  function baseName(p) {
+    if (!p) return '—';
+    const parts = String(p).replace(/[\\/]+$/, '').split(/[\\/]/);
+    return parts[parts.length - 1] || p;
+  }
+
+  async function api(path, options) {
+    const res = await request('/api/' + path, options);
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || res.statusText || '请求失败');
+    return data;
+  }
+
+  function renderQuotaWindow(w, valId, barId, metaId) {
+    const valEl = $(valId), barEl = $(barId), metaEl = $(metaId);
+    if (!w) {
+      setText(valEl, '—');
+      valEl.className = 'q-val';
+      barEl.style.width = '0%';
+      barEl.className = 'bar-fill';
+      setText(metaEl, '暂无数据');
+      return;
+    }
+    const rem = Math.max(0, Math.min(100, Number(w.remaining_percent ?? 0)));
+    const tier = rem >= 35 ? 'ok' : (rem >= 15 ? 'warn' : 'low');
+    setText(valEl, rem + '%');
+    valEl.className = 'q-val q-' + tier;
+    barEl.style.width = rem + '%';
+    barEl.className = 'bar-fill fill-' + tier;
+    const resetTxt = w.resets_in_human ? `约 ${w.resets_in_human} 后重置` : (w.resets_at_local || '正常');
+    setText(metaEl, resetTxt);
+    metaEl.title = w.resets_at_local || '';
+  }
+
+  async function loadQuota(force = false) {
+    const btn = $('refreshQuota');
+    if (btn.disabled && force) return;
+    btn.disabled = true;
+    try {
+      const q = await api('quota' + (force ? '?force=1' : ''));
+      const src = q.source === 'local_session_cache' ? '缓存' : '实时';
+      const state = q.allowed ? '可用' : '受限';
+      setText('source', `${src} · ${state}`);
+      const w5 = q.windows?.find(x => x.window_minutes === 300) || q.windows?.[0];
+      const w7 = q.windows?.find(x => x.window_minutes === 10080) || q.windows?.[1];
+      renderQuotaWindow(w5, 'q5Val', 'q5Bar', 'q5Meta');
+      renderQuotaWindow(w7, 'q7Val', 'q7Bar', 'q7Meta');
+    } catch (e) {
+      setText('source', '刷新失败: ' + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function switchTab(tab, manual = false) {
+    activeTab = tab;
+    if (manual) userPickedTab = true;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+    });
+    ['timeline', 'output', 'prompt'].forEach(name => {
+      $('pane-' + name).hidden = name !== tab;
+    });
+  }
+
+  function eventClass(text) {
+    if (!text) return 'ev';
+    if (text.includes('[GPT ERROR]') || text.includes('ERROR:')) return 'ev ev-err';
+    if (text.includes('[GPT cmd')) return 'ev ev-cmd';
+    if (text.includes('[GPT file]')) return 'ev ev-file';
+    if (text.includes('[GPT 回复]') || text.includes('本轮完成')) return 'ev ev-reply';
+    return 'ev';
+  }
+
+  async function cancelById(id, btn) {
+    if (!id) return;
+    if (btn) btn.disabled = true;
+    try {
+      await api('cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_id: id }),
+      });
+      toast('已发送取消指令: ' + id);
+      await refreshJobs();
+    } catch (e) {
+      toast('取消失败: ' + e.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function matchesFilter(s) {
+    if (filter === 'running') return isActive(s);
+    if (filter === 'completed') return s.status === 'completed';
+    if (filter === 'issue') return ['failed', 'timeout', 'idle_timeout', 'cancelled'].includes(s.status);
+    return true;
+  }
+
+  function renderJobList() {
+    const list = $('jobs');
+    const filtered = allJobs.filter(matchesFilter);
+    setText('jobCount', `${filtered.length} / ${allJobs.length}`);
+
+    if (!filtered.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = allJobs.length ? '当前筛选下无任务' : '暂无 GPT 后台任务记录';
+      list.replaceChildren(empty);
+      return;
+    }
+
+    const cards = filtered.map(s => {
+      const card = document.createElement('div');
+      card.className = 'job-item';
+      card.setAttribute('aria-selected', s.job_id === selectedId ? 'true' : 'false');
+      card.onclick = () => selectJob(s.job_id);
+
+      const top = document.createElement('div');
+      top.className = 'j-top';
+
+      const tags = document.createElement('div');
+      tags.className = 'j-tags';
+
+      const modeTag = document.createElement('span');
+      modeTag.className = 'mode-tag';
+      modeTag.textContent = s.mode || 'ask';
+
+      const pill = document.createElement('span');
+      pill.className = 'pill st-' + (s.status || 'cancelled');
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      const stTxt = document.createElement('span');
+      stTxt.textContent = STATUS_TEXT[s.status] || s.status;
+      pill.append(dot, stTxt);
+
+      tags.append(modeTag, pill);
+
+      const tm = document.createElement('span');
+      tm.className = 'j-time';
+      tm.textContent = fmtDur(s.elapsed_s) + (isActive(s) ? ` · 闲 ${fmtDur(s.idle_s)}` : '');
+      top.append(tags, tm);
+
+      const prompt = document.createElement('div');
+      prompt.className = 'j-prompt';
+      prompt.textContent = s.prompt_preview || s.job_id;
+
+      const foot = document.createElement('div');
+      foot.className = 'j-foot';
+      const cwd = document.createElement('span');
+      cwd.className = 'j-cwd';
+      cwd.title = s.cwd || '';
+      cwd.textContent = `${baseName(s.cwd)} · ${s.model || 'default'} (${s.effort || 'low'})`;
+      foot.append(cwd);
+
+      if (isActive(s)) {
+        const cbtn = document.createElement('button');
+        cbtn.className = 'btn-danger j-cancel';
+        cbtn.textContent = '停止';
+        cbtn.onclick = (e) => { e.stopPropagation(); cancelById(s.job_id, cbtn); };
+        foot.append(cbtn);
+      }
+
+      card.append(top, prompt, foot);
+      return card;
+    });
+
+    list.replaceChildren(...cards);
+  }
+
+  async function selectJob(id, isPoll = false) {
+    if (!id) {
+      selectedId = '';
+      $('detail').hidden = true;
+      return;
+    }
+    const isNewSelection = id !== selectedId;
+    selectedId = id;
+    if (isNewSelection) {
+      userPickedTab = false;
+      renderJobList();
+    }
+
+    const seq = ++detailSeq;
+    try {
+      const d = await api('job?id=' + encodeURIComponent(id));
+      if (seq !== detailSeq) return;
+      const s = d.state;
+
+      if (isNewSelection && !userPickedTab) {
+        switchTab(isActive(s) ? 'timeline' : 'output', false);
+      }
+
+      setText('dId', s.job_id);
+      $('dPill').className = 'pill st-' + (s.status || 'cancelled');
+      setText('dStatus', STATUS_TEXT[s.status] || s.status);
+      const idlePart = isActive(s) ? ` · 空闲 ${fmtDur(s.idle_s)}/${s.idle_timeout || 0}s` : '';
+      setText('dMeta', `${s.mode} · ${s.model || 'default'} (${s.effort || 'low'}) · 耗时 ${fmtDur(s.elapsed_s)}${idlePart}`);
+
+      setText('dCwd', s.cwd || '—');
+      lastThreadId = s.thread_id || '';
+      setText('dThread', lastThreadId || '待生成');
+      $('copyThread').disabled = !lastThreadId;
+
+      const filesEl = $('dFiles');
+      if (Array.isArray(s.files_changed) && s.files_changed.length) {
+        filesEl.replaceChildren(...s.files_changed.map(f => {
+          const chip = document.createElement('span');
+          chip.className = 'file-chip';
+          chip.textContent = f;
+          return chip;
+        }));
+      } else {
+        filesEl.textContent = '—';
+      }
+
+      setText('dPath', d.output_file || s.response_file || '—');
+
+      const errBox = $('dErrors');
+      if (Array.isArray(s.errors) && s.errors.length) {
+        errBox.hidden = false;
+        setText(errBox, s.errors.join('\n'));
+      } else {
+        errBox.hidden = true;
+        setText(errBox, '');
+      }
+
+      $('cancelDetail').hidden = !isActive(s);
+      $('cancelDetail').onclick = () => cancelById(s.job_id, $('cancelDetail'));
+
+      lastOutputText = d.output || '';
+      $('copyOutput').disabled = !lastOutputText;
+      setText('pane-output', lastOutputText || (isActive(s) ? 'GPT 正在执行中，完整回复将在此实时落盘显示…' : '暂无文本输出'));
+      setText('pane-prompt', d.prompt || '—');
+
+      const events = Array.isArray(d.events) ? d.events : [];
+      setText('evCount', String(events.length));
+      const tl = $('pane-timeline');
+      const stickBottom = tl.dataset.id !== id || (tl.scrollHeight - tl.scrollTop - tl.clientHeight < 28);
+      if (tl.dataset.id !== id || tl.childElementCount !== events.length) {
+        tl.dataset.id = id;
+        if (!events.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = isActive(s) ? '等待事件流输出…' : '无事件记录';
+          tl.replaceChildren(empty);
+        } else {
+          tl.replaceChildren(...events.map(ev => {
+            const row = document.createElement('div');
+            row.className = eventClass(ev.text);
+            const ts = document.createElement('span');
+            ts.className = 'ev-ts';
+            ts.textContent = '+' + Math.floor(ev.elapsed_s || 0) + 's';
+            const txt = document.createElement('span');
+            txt.className = 'ev-txt';
+            txt.textContent = String(ev.text || '');
+            row.append(ts, txt);
+            return row;
+          }));
+        }
+        if (stickBottom) tl.scrollTop = tl.scrollHeight;
+      }
+
+      $('detail').hidden = false;
+    } catch (e) {
+      if (seq === detailSeq && !isPoll) {
+        $('error').hidden = false;
+        setText('error', '加载任务详情失败: ' + e.message);
+      }
+    }
+  }
+
+  async function refreshJobs() {
+    if (busy) return;
+    busy = true;
+    try {
+      allJobs = await api('jobs');
+      $('error').hidden = true;
+      setText('stamp', new Date().toLocaleTimeString());
+
+      const runningCount = allJobs.filter(isActive).length;
+      const livePill = $('livePill');
+      if (runningCount > 0) {
+        livePill.className = 'pill st-running';
+        setText('liveText', `${runningCount} 运行中`);
+      } else {
+        livePill.className = 'pill st-idle';
+        setText('liveText', '空闲');
+      }
+
+      const filtered = allJobs.filter(matchesFilter);
+      const stillVisible = filtered.some(s => s.job_id === selectedId);
+      const nextId = stillVisible ? selectedId : (filtered[0]?.job_id || allJobs[0]?.job_id || '');
+      if (!selectedId && nextId) selectedId = nextId;
+      renderJobList();
+      await selectJob(stillVisible ? selectedId : nextId, true);
+    } catch (e) {
+      $('error').hidden = false;
+      setText('error', '获取任务列表失败: ' + e.message);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function copyText(txt, label) {
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('已复制 ' + label);
+    } catch {
+      toast('复制失败，请手动选中复制');
+    }
+  }
+
+  document.querySelectorAll('.seg button').forEach(btn => {
+    btn.onclick = () => {
+      filter = btn.dataset.filter;
+      document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+      renderJobList();
+    };
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.tab, true);
+  });
+
+  $('refreshQuota').onclick = () => loadQuota(true);
+  $('refreshAll').onclick = () => { refreshJobs(); loadQuota(true); toast('已刷新'); };
+  $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');
+  $('copyOutput').onclick = () => copyText(lastOutputText, '完整输出');
+
+  refreshJobs();
+  loadQuota();
+  setInterval(refreshJobs, 3000);
+  setInterval(() => loadQuota(false), 30000);
+})();
+</script>
+</body>
+</html>
