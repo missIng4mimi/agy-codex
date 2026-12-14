@@ -265,6 +265,10 @@ def prune_old_jobs(max_keep: int = 100) -> None:
             shutil.rmtree(directory, ignore_errors=True)
 
 
+DEFAULT_MODEL = "gpt-6-astra"
+DEFAULT_EFFORT = "low"
+VALID_EFFORTS = ("low", "medium", "high", "xhigh")
+
 DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "quota_poll_interval_s": 300,
     "soft_warn_percent": 20,
@@ -273,6 +277,8 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "enforce_codex_edit": True,
     "enforce_codex_read": True,
     "max_direct_reads": 2,
+    "default_model": DEFAULT_MODEL,
+    "default_effort": DEFAULT_EFFORT,
 }
 
 
@@ -280,6 +286,22 @@ def _clamp_num(raw: Any, default: int, lo: int, hi: int) -> int:
     if raw is None or isinstance(raw, bool) or not isinstance(raw, (int, float)):
         return default
     return max(lo, min(hi, int(raw)))
+
+
+def _normalize_model(raw: Any) -> str:
+    if isinstance(raw, str):
+        val = raw.strip()
+        if val and val.lower() != "default":
+            return val
+    return DEFAULT_MODEL
+
+
+def _normalize_effort(raw: Any) -> str:
+    if isinstance(raw, str):
+        val = raw.strip().lower()
+        if val in VALID_EFFORTS:
+            return val
+    return DEFAULT_EFFORT
 
 
 def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
@@ -292,6 +314,8 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
         "enforce_codex_read": bool(src.get("enforce_codex_read", True)),
         "max_direct_reads": _clamp_num(src.get("max_direct_reads"), 2, 0, 10),
+        "default_model": _normalize_model(src.get("default_model")),
+        "default_effort": _normalize_effort(src.get("default_effort")),
     }
 
 

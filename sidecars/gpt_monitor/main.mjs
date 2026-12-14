@@ -20,6 +20,11 @@ const active = s => ['running', 'pending'].includes(s.status);
 const file = (path, contentType) => async () => new Response(await readFile(join(here, path), 'utf8'),
   { contentType, headers: { 'Cache-Control': 'no-store' } });
 
+const DEFAULT_MODEL = 'gpt-6-astra';
+const DEFAULT_EFFORT = 'low';
+const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh']);
+const FALLBACK_MODELS = ['gpt-6-astra', 'gpt-reserve', 'gpt-5.6-sol', 'gpt-5.6-terra'];
+
 const DEFAULT_CONFIG = {
   quota_poll_interval_s: 300,
   soft_warn_percent: 20,
@@ -28,11 +33,29 @@ const DEFAULT_CONFIG = {
   enforce_codex_edit: true,
   enforce_codex_read: true,
   max_direct_reads: 2,
+  default_model: DEFAULT_MODEL,
+  default_effort: DEFAULT_EFFORT,
 };
 
 function clampInt(raw, def, min, max) {
   const n = Number(raw);
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def;
+}
+
+function normalizeModel(raw) {
+  if (typeof raw === 'string') {
+    const val = raw.trim();
+    if (val && val.toLowerCase() !== 'default') return val;
+  }
+  return DEFAULT_MODEL;
+}
+
+function normalizeEffort(raw) {
+  if (typeof raw === 'string') {
+    const val = raw.trim().toLowerCase();
+    if (VALID_EFFORTS.has(val)) return val;
+  }
+  return DEFAULT_EFFORT;
 }
 
 function normalizeConfig(raw) {
@@ -45,6 +68,8 @@ function normalizeConfig(raw) {
     enforce_codex_edit: s.enforce_codex_edit === undefined ? true : Boolean(s.enforce_codex_edit),
     enforce_codex_read: s.enforce_codex_read === undefined ? true : Boolean(s.enforce_codex_read),
     max_direct_reads: clampInt(s.max_direct_reads, 2, 0, 10),
+    default_model: normalizeModel(s.default_model),
+    default_effort: normalizeEffort(s.default_effort),
   };
 }
 
@@ -246,6 +271,19 @@ app.api('/api/quota', async ({ force }) => {
   const initial = await probeAndCacheQuota();
   scheduleNextPoll();
   return initial;
+}, 'GET');
+
+app.api('/api/models', async () => {
+  const cache = await readJsonFile(join(homedir(), '.codex', 'models_cache.json'));
+  const items = Array.isArray(cache) ? cache : (Array.isArray(cache?.models) ? cache.models : []);
+  const models = [];
+  for (const item of items) {
+    if (item && typeof item === 'object') {
+      const slug = item.slug || item.id;
+      if (typeof slug === 'string' && slug && !models.includes(slug)) models.push(slug);
+    }
+  }
+  return { models: models.length ? models : FALLBACK_MODELS };
 }, 'GET');
 
 app.api('/api/settings', async () => {

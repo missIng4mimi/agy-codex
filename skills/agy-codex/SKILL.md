@@ -12,7 +12,7 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码�
 - **主动多路并发 & 连续打磨**：调研/方案/实现/测试拆分时直接用 `wait_seconds=0` 并发派多路；需要多轮深化或返工直接传 `resume=thread_id` 原地续聊；实质性改动（>1 文件或 >30 行）完成后主动补一次 `gpt_review`。
 - Gemini 只做澄清、拆单编排、UI/浏览器联调、核对 `git diff --stat` 与测试摘要并汇报，不要抢着批量 `read_file` 或手写业务代码（仅 1 行拼写热修或 Codex 不可用时兜底）。
 
-默认 `model="gpt-6.3-astra"`、`effort="low"`、`quota_guard=0`。复杂改造、疑难排障或深度审查直接升档 `medium` / `high` / `xhigh`。禁传密钥和 Token，未授权不得 SSH 或改生产库。
+默认 `model` 与 `effort` 可在侧栏「策略设置」配置（初始默认 `default_model="gpt-6-astra"`、`default_effort="low"`、`quota_guard=0`）。调用时省略或传 `"default"` 即采用配置默认档；复杂改造、疑难排障或深度审查时 AGY 仍可自行上调 `effort` 为 `medium` / `high` / `xhigh`。禁传密钥和 Token，未授权不得 SSH 或改生产库。
 
 | 工具 | 用法 |
 |---|---|

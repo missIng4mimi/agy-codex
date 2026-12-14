@@ -34,8 +34,10 @@ JOB_ID = dict(type="string", pattern="^[a-zA-Z0-9_-]+$")
 COMMON = {
     "cwd": dict(type="string", description="Absolute working directory"),
     "prompt": dict(type="string", description="Task instructions or optional review focus"),
-    "model": dict(type="string", default="gpt-6.3-astra"),
-    "effort": dict(type="string", enum=["low", "medium", "high", "xhigh", "default"], default="low"),
+    "model": dict(type="string", default="default",
+                 description="Codex model slug, or 'default' / omit to use configured default_model."),
+    "effort": dict(type="string", enum=["low", "medium", "high", "xhigh", "default"], default="default",
+                  description="Reasoning effort level ('default' / omit uses configured default_effort; AGY may still pass a higher effort when needed)."),
     "quota_guard": dict(type="number", default=0, description="Minimum remaining quota percentage"),
     "timeout": dict(type="integer", minimum=0, default=0, description="Hard runtime cap in seconds, 0 unlimited"),
     "idle_timeout": dict(type="integer", minimum=0, default=300, description="Idle seconds before abort, 0 disables"),
@@ -281,6 +283,39 @@ def _handle_models() -> dict[str, Any]:
     return _text_result(_compact_json(compact), is_error=not (codex_found and auth_ok))
 
 
+EFFORT_RANK = {"low": 1, "medium": 2, "high": 3, "xhigh": 4}
+
+
+def resolve_model_and_effort(
+    arguments: dict[str, Any],
+    cfg: dict[str, Any],
+    cached_quota: dict[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Resolve model and effort using configured defaults while allowing higher AGY effort."""
+    raw_model = str(arguments.get("model") or "").strip()
+    if not raw_model or raw_model.lower() == "default":
+        model = str(cfg.get("default_model") or store.DEFAULT_MODEL).strip() or store.DEFAULT_MODEL
+    else:
+        model = raw_model
+
+    cfg_effort = str(cfg.get("default_effort") or store.DEFAULT_EFFORT).strip().lower()
+    if cfg_effort not in EFFORT_RANK:
+        cfg_effort = store.DEFAULT_EFFORT
+
+    raw_effort = str(arguments.get("effort") or "").strip().lower()
+    if not raw_effort or raw_effort == "default":
+        effort = cfg_effort
+    elif raw_effort in EFFORT_RANK:
+        effort = raw_effort if EFFORT_RANK[raw_effort] >= EFFORT_RANK[cfg_effort] else cfg_effort
+    else:
+        effort = cfg_effort
+
+    if cfg.get("auto_downgrade_effort") and isinstance(cached_quota, dict) and cached_quota.get("ok"):
+        if float(cached_quota.get("min_remaining_percent", 100.0)) < float(cfg.get("soft_warn_percent", 20)):
+            effort = {"xhigh": "high", "high": "medium"}.get(effort, effort)
+    return model, effort
+
+
 def _handle_start_job(
     name: str,
     arguments: dict[str, Any],
@@ -334,11 +369,7 @@ def _handle_start_job(
     idle_timeout = _nonneg_int(arguments.get("idle_timeout"), 300)
     wait_seconds = _clamp_int(arguments.get("wait_seconds"), 30, 0, 60)
     interval = _clamp_int(arguments.get("check_interval"), 30, 10, 60)
-    model = str(arguments.get("model") or "gpt-6.3-astra").strip()
-    effort = str(arguments.get("effort") or "low").strip() or "low"
-    if cfg.get("auto_downgrade_effort") and isinstance(cached_quota, dict) and cached_quota.get("ok"):
-        if float(cached_quota.get("min_remaining_percent", 100.0)) < float(cfg.get("soft_warn_percent", 20)):
-            effort = {"xhigh": "high", "high": "medium"}.get(effort, effort)
+    model, effort = resolve_model_and_effort(arguments, cfg, cached_quota)
     images = [str(i).strip() for i in (arguments.get("images") or []) if isinstance(i, str) and str(i).strip()]
 
     persist = bool(arguments.get("persist", True)) if mode != "review" else False

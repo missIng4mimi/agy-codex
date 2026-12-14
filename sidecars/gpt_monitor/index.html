@@ -675,6 +675,21 @@
       <div class="ctrl-inner">
         <div id="ctrlPanel" class="ctrl-panel">
           <div class="ctrl-item">
+            <label for="cfgModel">默认模型</label>
+            <select id="cfgModel" title="未显式指定模型时使用的默认 Codex 模型">
+              <option value="gpt-6-astra">gpt-6-astra</option>
+            </select>
+          </div>
+          <div class="ctrl-item">
+            <label for="cfgEffort">默认思考</label>
+            <select id="cfgEffort" title="作为默认下限档位，AGY 仍可按需上调至更高思考强度">
+              <option value="low">low（低 · 可上调）</option>
+              <option value="medium">medium（中 · 可上调）</option>
+              <option value="high">high（高 · 可上调）</option>
+              <option value="xhigh">xhigh（极高）</option>
+            </select>
+          </div>
+          <div class="ctrl-item">
             <label for="cfgInterval">定时拉取</label>
             <select id="cfgInterval">
               <option value="120">每 2 分钟</option>
@@ -838,7 +853,9 @@
   let usageCfg = {
     quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0,
     auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true, max_direct_reads: 2,
+    default_model: 'gpt-6-astra', default_effort: 'low',
   };
+  let availableModels = ['gpt-6-astra'];
 
   function toast(msg) {
     const el = $('toast');
@@ -1405,8 +1422,26 @@
     }
   }
 
+  function populateModelOptions(models, selected) {
+    const sel = $('cfgModel');
+    if (!sel) return;
+    const list = Array.isArray(models) && models.length ? [...models] : [...availableModels];
+    if (selected && !list.includes(selected)) list.unshift(selected);
+    sel.innerHTML = '';
+    for (const m of list) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      sel.appendChild(opt);
+    }
+    if (selected) sel.value = selected;
+  }
+
   function applySettingsUI(cfg) {
     usageCfg = cfg;
+    populateModelOptions(availableModels, cfg.default_model || 'gpt-6-astra');
+    const effSel = $('cfgEffort');
+    if (effSel) effSel.value = cfg.default_effort || 'low';
     const iv = String(cfg.quota_poll_interval_s || 300);
     const sel = $('cfgInterval');
     if (![...sel.options].some(o => o.value === iv)) {
@@ -1422,12 +1457,23 @@
     $('cfgEnforce').checked = cfg.enforce_codex_edit !== false;
     $('cfgEnforceRead').checked = cfg.enforce_codex_read !== false;
     $('cfgMaxReads').value = String(cfg.max_direct_reads ?? 2);
+    const modelTxt = `${cfg.default_model || 'gpt-6-astra'} (${cfg.default_effort || 'low'}+)`;
     const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
     const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
     const routeTxt = cfg.enforce_codex_edit !== false ? ' · 自动改码GPT' : ' · 手动改码';
     const readTxt = cfg.enforce_codex_read !== false ? ` · 直读>${cfg.max_direct_reads ?? 2}转GPT` : '';
-    setText('guardSummary', `预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}${readTxt}`);
+    setText('guardSummary', `${modelTxt} · 预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}${readTxt}`);
     updateWarnBadge();
+  }
+
+  async function loadModels() {
+    try {
+      const res = await api('models');
+      if (Array.isArray(res?.models) && res.models.length) {
+        availableModels = res.models;
+        populateModelOptions(availableModels, $('cfgModel')?.value || usageCfg.default_model);
+      }
+    } catch {}
   }
 
   async function loadSettings() {
@@ -1771,6 +1817,8 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          default_model: $('cfgModel').value,
+          default_effort: $('cfgEffort').value,
           quota_poll_interval_s: Number($('cfgInterval').value),
           soft_warn_percent: Number($('cfgSoft').value),
           hard_stop_percent: Number($('cfgHard').value),
@@ -1795,6 +1843,7 @@
   $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');
   $('copyOutput').onclick = () => copyText(lastOutputText, '完整输出');
 
+  loadModels();
   loadSettings();
   refreshJobs(false);
   loadQuota(false);
