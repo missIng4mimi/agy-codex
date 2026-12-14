@@ -28,7 +28,7 @@
 将仓库克隆到 Antigravity 全局插件目录即可（`mcp_config.json` 已通过 `PLUGIN_ROOT` 自动定位脚本）：
 
 ```bash
-git clone https://github.com/yoursmistery-ui/agy-codex.git ~/.gemini/config/plugins/agy-codex
+git clone https://github.com/missIng4mimi/agy-codex.git ~/.gemini/config/plugins/agy-codex
 ```
 
 ### 环境依赖
