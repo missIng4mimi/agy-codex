@@ -264,6 +264,8 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "hard_stop_percent": 0,
     "auto_downgrade_effort": False,
     "enforce_codex_edit": True,
+    "enforce_codex_read": True,
+    "max_direct_reads": 2,
 }
 
 
@@ -281,6 +283,8 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "hard_stop_percent": _clamp_num(src.get("hard_stop_percent"), 0, 0, 50),
         "auto_downgrade_effort": bool(src.get("auto_downgrade_effort", False)),
         "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
+        "enforce_codex_read": bool(src.get("enforce_codex_read", True)),
+        "max_direct_reads": _clamp_num(src.get("max_direct_reads"), 2, 0, 10),
     }
 
 
@@ -362,6 +366,39 @@ def compute_usage_summary(limit: int = 200) -> dict[str, Any]:
         "total_input_tokens": total_in,
         "total_output_tokens": total_out,
     }
+
+
+def _load_hook_state() -> dict[str, Any]:
+    path = get_data_dir() / "hook_state.json"
+    now = time.time()
+    with suppress(OSError, ValueError):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {
+                k: v for k, v in data.items()
+                if isinstance(v, dict) and (now - float(v.get("ts") or 0)) < 7200
+            }
+    return {}
+
+
+def reset_turn_read_count(conv_id: str) -> None:
+    cid = (conv_id or "default").strip() or "default"
+    state = _load_hook_state()
+    state[cid] = {"ts": time.time(), "reads": []}
+    atomic_write_json(get_data_dir() / "hook_state.json", state)
+
+
+def increment_turn_read_count(conv_id: str, path: str) -> int:
+    cid = (conv_id or "default").strip() or "default"
+    norm = path.replace("\\", "/").lower()
+    state = _load_hook_state()
+    entry = state.get(cid) if isinstance(state.get(cid), dict) else {"ts": time.time(), "reads": []}
+    reads = list(entry.get("reads") or [])
+    if norm not in reads:
+        reads.append(norm)
+    state[cid] = {"ts": time.time(), "reads": reads[-50:]}
+    atomic_write_json(get_data_dir() / "hook_state.json", state)
+    return len(reads)
 
 
 if __name__ == "__main__":

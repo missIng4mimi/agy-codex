@@ -3,7 +3,7 @@ name: agy-codex
 description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码库调研、设计、开发、自测、审查、后台进度巡检、用量管控与中断恢复。适用于所有工程与 GPT/Codex 任务。
 ---
 
-# AGY Codex v3.2.0
+# AGY Codex v3.3.0
 
 ## Codex-First 高频主动派单（不要拘束）
 
@@ -22,11 +22,14 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码�
 | `gpt_quota(force?)` | 查 5h/7d 剩余额度（默认读磁盘缓存，仅 `force=true` 时即时探测） |
 | `gpt_models()` | 检查本机 Codex CLI、登录态与可用模型 |
 
-## 三层代码级自动路由（v3.2.0 Hooks）
+## 三层代码级自动路由（v3.3.0 Hooks）
 
-除保留本 `SKILL.md` 作为完整操作手册外，插件通过 [hooks.json](../../hooks.json) 在代码层自动触发并护航 GPT 调度：
-1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：每轮对话首次调用模型前运行，若当前工作区已有活跃 GPT 任务则提醒继续跟进；若识别到工程关键词则自动注入 Codex 优先路由指令。
-2. **`PreToolUse`（`gpt_pretool_hook.py`）**：拦截直接针对业务代码文件（`.py`/`.ts`/`.js`/`.go` 等）的 `edit_file`/`write_file`，引导转派 `gpt_edit`；自动放行文档（`.md`/`.txt`）、`.gemini`/`.agents`/Artifact 目录、单行拼写热修，以及额度耗尽或在侧栏关闭「代码自动路由」时的兜底修改。
+除保留本 `SKILL.md` 作为完整操作手册外，插件通过 [hooks.json](../../hooks.json) 在代码层自动触发并保持 90%+ 高频 GPT 调度：
+1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：每轮对话首次模型调用前运行，若当前工作区已有活跃 GPT 任务则提醒跟进；否则只要处于工程工作区且非纯确认短语（如“好的”），立即注入全链路 Codex 优先调度信号（并重置本轮直读计数）。
+2. **`PreToolUse`（`gpt_pretool_hook.py`）**：
+   - 拦截直接针对业务代码文件（`.py`/`.ts`/`.js`/`.go` 等）的 `edit_file`/`write_file`，引导转派 `gpt_edit`（仅放行 <=40 字单行拼写热修）；
+   - 当本轮直接 `read_file` 读取源码文件超出上限（默认 **2 个**）时自动拦截并引导改用 `gpt_ask` 一次性读仓调研；
+   - 自动放行 `.md`/`.txt`、`.gemini`/`.agents`/Artifact 目录，以及额度耗尽或在侧栏关闭开关时的兜底操作。
 3. **`Stop`（`gpt_stop_hook.py`）**：工作区仍有活跃后台任务且未设置 `schedule` 时拦截提前结束并提醒继续巡检。
 
 ## 额度缓存与用量管控（v3.1.0+）

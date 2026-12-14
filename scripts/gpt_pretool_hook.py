@@ -1,4 +1,4 @@
-"""Fail-open Antigravity PreToolUse hook that routes code edits to GPT/Codex."""
+"""Fail-open Antigravity PreToolUse hook that routes code reads & edits to GPT/Codex."""
 from __future__ import annotations
 
 import json
@@ -14,6 +14,8 @@ CODE_EXTS = {
     ".go", ".rs", ".java", ".kt", ".c", ".cpp", ".h", ".hpp", ".cs", ".php",
     ".rb", ".swift", ".dart", ".json", ".yaml", ".yml", ".toml", ".xml",
 }
+
+ALWAYS_ALLOW_BASENAMES = {"skill.md", "agents.md", "gemini.md", "readme.md"}
 
 
 def _is_under_internal_dir(path_str: str, artifact_dir: str) -> bool:
@@ -43,8 +45,8 @@ def _is_tiny_one_line_hotfix(tool_name: str, args: dict[str, Any]) -> bool:
     return (
         "\n" not in target
         and "\n" not in repl
-        and len(target) <= 120
-        and len(repl) <= 120
+        and len(target) <= 40
+        and len(repl) <= 40
     )
 
 
@@ -68,14 +70,12 @@ def _quota_exhausted(cfg: dict[str, Any]) -> bool:
 
 def decide(payload: dict[str, Any]) -> dict[str, str]:
     cfg = store.load_usage_config()
-    if not cfg.get("enforce_codex_edit", True):
-        return {"decision": "allow"}
     if _quota_exhausted(cfg):
         return {"decision": "allow"}
 
     tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     tool_name = str(tool.get("name") or "")
-    if tool_name not in ("edit_file", "write_file"):
+    if tool_name not in ("edit_file", "write_file", "read_file"):
         return {"decision": "allow"}
 
     args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
@@ -90,14 +90,34 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
     if _is_under_internal_dir(path_str, artifact_dir):
         return {"decision": "allow"}
 
-    ext = Path(path_str).suffix.lower()
-    if ext not in CODE_EXTS:
+    p_obj = Path(path_str)
+    if p_obj.name.lower() in ALWAYS_ALLOW_BASENAMES or p_obj.suffix.lower() not in CODE_EXTS:
+        return {"decision": "allow"}
+
+    if tool_name == "read_file":
+        if not cfg.get("enforce_codex_read", True):
+            return {"decision": "allow"}
+        conv_id = str(payload.get("conversationId") or "default")
+        limit = int(cfg.get("max_direct_reads", 2))
+        count = store.increment_turn_read_count(conv_id, path_str)
+        if count > limit:
+            return {
+                "decision": "deny",
+                "reason": (
+                    f"[AGY Codex 自动路由] 本轮已直接读取 {count} 个源码文件（上限 {limit} 个），"
+                    "禁止继续批量 read_file！请立即调用 gpt_ask(cwd=..., prompt=...) "
+                    "让 Codex 一次性完成读仓调研并返回精炼结论。"
+                ),
+            }
+        return {"decision": "allow"}
+
+    if not cfg.get("enforce_codex_edit", True):
         return {"decision": "allow"}
 
     if _is_tiny_one_line_hotfix(tool_name, args):
         return {"decision": "allow"}
 
-    filename = Path(path_str).name or path_str
+    filename = p_obj.name or path_str
     return {
         "decision": "deny",
         "reason": (

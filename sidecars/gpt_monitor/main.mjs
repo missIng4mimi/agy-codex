@@ -26,6 +26,8 @@ const DEFAULT_CONFIG = {
   hard_stop_percent: 0,
   auto_downgrade_effort: false,
   enforce_codex_edit: true,
+  enforce_codex_read: true,
+  max_direct_reads: 2,
 };
 
 function clampInt(raw, def, min, max) {
@@ -41,6 +43,8 @@ function normalizeConfig(raw) {
     hard_stop_percent: clampInt(s.hard_stop_percent, 0, 0, 50),
     auto_downgrade_effort: Boolean(s.auto_downgrade_effort),
     enforce_codex_edit: s.enforce_codex_edit === undefined ? true : Boolean(s.enforce_codex_edit),
+    enforce_codex_read: s.enforce_codex_read === undefined ? true : Boolean(s.enforce_codex_read),
+    max_direct_reads: clampInt(s.max_direct_reads, 2, 0, 10),
   };
 }
 

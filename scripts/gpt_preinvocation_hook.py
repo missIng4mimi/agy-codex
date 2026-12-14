@@ -1,4 +1,4 @@
-"""Fail-open Antigravity PreInvocation hook for automatic GPT/Codex routing."""
+"""Fail-open Antigravity PreInvocation hook for high-frequency GPT/Codex routing."""
 from __future__ import annotations
 
 import json
@@ -9,8 +9,8 @@ from typing import Any
 
 import gpt_job_store as store
 
-ENG_PATTERN = re.compile(
-    r"(?:写|改|修|重构|优化|排查|调试|测试|分析|源码|脚本|review|bug|fix|implement|refactor|debug|test|codex|gpt)",
+ACK_ONLY_PATTERN = re.compile(
+    r"^\s*(?:好|好的|好哒|行|行吧|嗯|嗯嗯|ok|okay|yes|yep|sure|thanks|thank you|thx|谢谢|收到|明白|继续|go on)[!！。.,，\s]*$",
     re.IGNORECASE,
 )
 
@@ -47,6 +47,9 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
     if int(payload.get("invocationNum") or 0) != 0:
         return {}
 
+    conv_id = str(payload.get("conversationId") or "default")
+    store.reset_turn_read_count(conv_id)
+
     workspace_paths = [str(p) for p in (payload.get("workspacePaths") or []) if p]
     active_ids = _matching_active_jobs(workspace_paths)
     if active_ids:
@@ -64,24 +67,28 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     cfg = store.load_usage_config()
-    if not cfg.get("enforce_codex_edit", True) or _quota_exhausted(cfg):
+    if not (cfg.get("enforce_codex_edit", True) or cfg.get("enforce_codex_read", True)):
+        return {}
+    if _quota_exhausted(cfg):
         return {}
 
-    user_input = str(payload.get("lastUserInput") or "")
-    if ENG_PATTERN.search(user_input):
-        return {
-            "injectSteps": [
-                {
-                    "systemMessage": {
-                        "systemMessage": (
-                            "[AGY Codex 自动路由] 本轮属于工程开发/调研/排查任务，"
-                            "请优先调用 gpt_ask / gpt_edit / gpt_review 派给 Codex 执行，并每 30 秒巡检进度直至完成。"
-                        )
-                    }
+    user_input = str(payload.get("lastUserInput") or "").strip()
+    if not workspace_paths or not user_input or ACK_ONLY_PATTERN.match(user_input):
+        return {}
+
+    return {
+        "injectSteps": [
+            {
+                "systemMessage": {
+                    "systemMessage": (
+                        "[AGY Codex 高频自动路由] 第一步优先把本轮代码调研、实现、重构、排障、脚本或 Review "
+                        "直接派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑），"
+                        "不要自己批量 read_file 或手改源码，并每 30 秒巡检进度直至完成。"
+                    )
                 }
-            ]
-        }
-    return {}
+            }
+        ]
+    }
 
 
 if __name__ == "__main__":
