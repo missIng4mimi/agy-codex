@@ -26,6 +26,9 @@
     --gc-info-soft: rgba(59, 130, 246, 0.12);
     --gc-neutral: #6b7280;
     --gc-neutral-soft: rgba(107, 114, 128, 0.14);
+    --gc-term-bg: #0f172a;
+    --gc-term-fg: #e2e8f0;
+    --gc-term-muted: #94a3b8;
     --gc-radius: 10px;
     --gc-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --gc-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -52,10 +55,7 @@
     transition: transform .22s var(--gc-ease);
   }
 
-  button, select, input {
-    font: inherit;
-    color: inherit;
-  }
+  button, select, input { font: inherit; color: inherit; }
 
   button {
     background: var(--gc-surface);
@@ -72,7 +72,7 @@
   button:hover:not(:disabled) { border-color: var(--gc-accent); background: var(--gc-card); }
   button:active:not(:disabled) { transform: scale(0.96); }
   button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gc-accent); outline-offset: 1px; }
-  button:disabled { opacity: .62; cursor: not-allowed; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
   button.is-loading .ico { animation: spin .75s linear infinite; }
 
   @keyframes spin {
@@ -92,18 +92,16 @@
 
   .btn-ghost { background: transparent; border-color: transparent; padding: 4px 7px; color: var(--gc-muted); }
   .btn-ghost:hover:not(:disabled) { background: var(--gc-surface); border-color: var(--gc-border); color: var(--gc-text); }
+  .btn-xs { padding: 2px 6px; font-size: 11px; border-radius: 5px; }
   .btn-primary { background: var(--gc-accent-soft); color: var(--gc-accent); border-color: rgba(15, 118, 110, 0.3); font-weight: 600; }
   .btn-danger { color: var(--gc-danger); background: var(--gc-danger-soft); border-color: rgba(239, 68, 68, 0.25); }
   .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.2); border-color: var(--gc-danger); }
   #toggleCtrl.is-open .ico { transform: rotate(90deg); }
 
-  .app { display: flex; flex-direction: column; gap: 10px; max-width: 1180px; margin: 0 auto; }
+  .app { display: flex; flex-direction: column; gap: 10px; max-width: 1220px; margin: 0 auto; }
 
   /* Header */
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 2px 2px 4px;
-  }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; }
   .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .brand img { width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; }
   .brand h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
@@ -168,14 +166,11 @@
     100% { background-position: -200% 0; }
   }
 
-  /* Quota Cards + Shimmer & Flash */
+  /* Quota Cards */
   .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .q-box {
-    background: var(--gc-surface);
-    border: 1px solid var(--gc-border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    display: flex; flex-direction: column; gap: 5px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 5px;
     position: relative; overflow: hidden;
     transition: border-color .25s ease, box-shadow .25s ease;
   }
@@ -185,13 +180,8 @@
     transform: translateX(-100%);
     animation: qShimmer 1.05s ease-in-out infinite;
   }
-  .q-box.flash-ok {
-    animation: flashOk .7s var(--gc-ease);
-  }
-  @keyframes qShimmer {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(100%); }
-  }
+  .q-box.flash-ok { animation: flashOk .7s var(--gc-ease); }
+  @keyframes qShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
   @keyframes flashOk {
     0% { border-color: var(--gc-ok); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22); }
     100% { border-color: var(--gc-border); box-shadow: 0 0 0 0 transparent; }
@@ -203,15 +193,8 @@
   .q-ok { color: var(--gc-ok); }
   .q-warn { color: var(--gc-warn); }
   .q-low { color: var(--gc-danger); }
-  .bar-track {
-    height: 6px; border-radius: 99px;
-    background: rgba(128, 138, 154, 0.24);
-    overflow: hidden;
-  }
-  .bar-fill {
-    height: 100%; border-radius: 99px; width: 0%;
-    transition: width .55s var(--gc-ease), background-color .3s ease;
-  }
+  .bar-track { height: 6px; border-radius: 99px; background: rgba(128, 138, 154, 0.24); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; width: 0%; transition: width .55s var(--gc-ease), background-color .3s ease; }
   .fill-ok { background: var(--gc-ok); }
   .fill-warn { background: var(--gc-warn); }
   .fill-low { background: var(--gc-danger); }
@@ -229,10 +212,8 @@
   }
   .warn-badge[hidden] { display: none; }
 
-  /* Usage Stats & Smooth Collapsible Controls */
-  .stats-row {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-  }
+  /* Usage Stats & Controls */
+  .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .stat-box {
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
     padding: 6px 9px; display: flex; flex-direction: column; gap: 2px;
@@ -243,15 +224,10 @@
   .stat-v { font-size: 13.5px; font-weight: 700; font-family: var(--gc-mono); color: var(--gc-text); }
 
   .ctrl-collapse {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
+    display: grid; grid-template-rows: 0fr; opacity: 0;
     transition: grid-template-rows .24s var(--gc-ease), opacity .2s ease;
   }
-  .ctrl-collapse.open {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
+  .ctrl-collapse.open { grid-template-rows: 1fr; opacity: 1; }
   .ctrl-inner { overflow: hidden; }
   .ctrl-panel {
     margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gc-border);
@@ -261,30 +237,20 @@
   .ctrl-item label { color: var(--gc-muted); font-size: 11.5px; }
   .ctrl-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 
-  /* Error Banner */
   .banner-err {
     padding: 8px 10px; border-radius: 8px;
     background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.3);
-    color: var(--gc-danger); font-size: 12px;
-    animation: paneIn .2s var(--gc-ease);
+    color: var(--gc-danger); font-size: 12px; animation: paneIn .2s var(--gc-ease);
   }
   .banner-err[hidden] { display: none; }
 
   /* Main Workspace */
-  .workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-  }
-  @media (min-width: 720px) {
-    .workspace { grid-template-columns: minmax(250px, 34%) minmax(0, 1fr); }
-  }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+  @media (min-width: 720px) { .workspace { grid-template-columns: minmax(250px, 32%) minmax(0, 1fr); } }
 
   .seg {
     display: inline-flex; gap: 2px; padding: 2px;
-    background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
-    width: 100%;
+    background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px; width: 100%;
   }
   .seg button {
     flex: 1; justify-content: center; border: 0; background: transparent;
@@ -295,43 +261,30 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
 
-  .job-list {
-    display: flex; flex-direction: column; gap: 6px;
-    margin-top: 8px; max-height: 36vh; overflow-y: auto; padding-right: 2px;
-  }
+  .job-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 36vh; overflow-y: auto; padding-right: 2px; }
   @media (min-width: 720px) { .job-list { max-height: calc(100vh - 280px); } }
 
   .job-item {
-    border: 1px solid var(--gc-border);
-    background: var(--gc-bg);
-    border-radius: 8px;
-    padding: 8px 9px;
-    cursor: pointer;
+    border: 1px solid var(--gc-border); background: var(--gc-bg); border-radius: 8px;
+    padding: 8px 9px; cursor: pointer;
     transition: border-color .16s ease, background .16s ease, transform .16s var(--gc-ease), box-shadow .16s ease;
     display: flex; flex-direction: column; gap: 5px;
   }
-  .job-item:hover {
-    border-color: rgba(15, 118, 110, 0.45);
-    background: var(--gc-card);
-    transform: translateY(-1px);
-  }
+  .job-item:hover { border-color: rgba(15, 118, 110, 0.45); background: var(--gc-card); transform: translateY(-1px); }
   .job-item[aria-selected="true"] {
-    background: var(--gc-card);
-    border-color: var(--gc-accent);
+    background: var(--gc-card); border-color: var(--gc-accent);
     box-shadow: inset 3px 0 0 var(--gc-accent), 0 2px 8px rgba(0, 0, 0, 0.05);
   }
   .j-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .j-tags { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: wrap; }
   .mode-tag {
     font-family: var(--gc-mono); font-size: 10px; font-weight: 700; text-transform: uppercase;
-    padding: 1px 5px; border-radius: 4px;
-    background: var(--gc-surface); border: 1px solid var(--gc-border); color: var(--gc-text);
+    padding: 1px 5px; border-radius: 4px; background: var(--gc-surface); border: 1px solid var(--gc-border); color: var(--gc-text);
   }
   .j-time { font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); white-space: nowrap; }
   .j-prompt {
     font-size: 12px; color: var(--gc-text);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-    overflow: hidden; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4;
   }
   .j-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .j-cwd { font-size: 11px; color: var(--gc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -343,47 +296,62 @@
     display: flex; flex-direction: column; align-items: center; gap: 6px;
   }
 
-  /* Detail Panel */
+  /* Compact Detail Header + Chip Strip */
   .detail-wrap[hidden] { display: none; }
   .detail-wrap:not([hidden]) { animation: paneIn .2s var(--gc-ease); }
   .detail-head {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
     flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--gc-border);
   }
-  .d-title-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .d-title-block { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .d-id-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .d-id { font-family: var(--gc-mono); font-size: 13px; font-weight: 700; }
   .d-sub { font-size: 11.5px; color: var(--gc-muted); font-family: var(--gc-mono); }
   .d-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-  .meta-grid {
-    display: grid; grid-template-columns: 76px minmax(0, 1fr);
-    gap: 5px 10px; margin-top: 9px; font-size: 11.5px;
+  .info-strip {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin-top: 8px;
   }
-  .m-key { color: var(--gc-muted); font-weight: 600; padding-top: 1px; }
-  .m-val {
-    font-family: var(--gc-mono); font-size: 11.5px; color: var(--gc-text);
-    word-break: break-all;
+  .info-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 6px; font-size: 11px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    color: var(--gc-text); font-family: var(--gc-mono); max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .info-chip-btn { cursor: pointer; transition: border-color .15s; }
+  .info-chip-btn:hover { border-color: var(--gc-accent); }
+
+  .path-drawer {
+    margin-top: 7px; padding: 8px 10px; border-radius: 8px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 4px 8px; font-size: 11px;
+  }
+  .path-drawer[hidden] { display: none; }
+  .m-key { color: var(--gc-muted); font-weight: 600; }
+  .m-val { font-family: var(--gc-mono); color: var(--gc-text); word-break: break-all; }
   .chip-list { display: flex; flex-wrap: wrap; gap: 4px; }
   .file-chip {
     font-family: var(--gc-mono); font-size: 11px;
-    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    background: var(--gc-card); border: 1px solid var(--gc-border);
     border-radius: 5px; padding: 1px 6px;
   }
 
   .err-box {
-    margin-top: 9px; padding: 8px 10px; border-radius: 7px;
+    margin-top: 8px; padding: 8px 10px; border-radius: 7px;
     background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.25);
     color: var(--gc-danger); font-family: var(--gc-mono); font-size: 11.5px; white-space: pre-wrap;
   }
   .err-box[hidden] { display: none; }
 
+  /* Tabs */
   .tabs {
-    display: flex; gap: 4px; margin-top: 10px;
-    border-bottom: 1px solid var(--gc-border); padding-bottom: 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-top: 9px; border-bottom: 1px solid var(--gc-border); padding-bottom: 6px;
     flex-wrap: wrap;
   }
+  .tab-group { display: flex; gap: 4px; flex-wrap: wrap; }
   .tab-btn {
     background: transparent; border: 1px solid transparent;
     color: var(--gc-muted); padding: 4px 10px; font-size: 12px; font-weight: 600;
@@ -397,44 +365,226 @@
     background: rgba(128, 138, 154, 0.16); color: inherit;
   }
 
-  .pane { margin-top: 8px; }
+  .pane { margin-top: 10px; }
   .pane[hidden] { display: none; }
   .pane:not([hidden]) { animation: paneIn .18s var(--gc-ease); }
-  @keyframes paneIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+  @keyframes paneIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== Codex GUI Step Stream ===== */
+  .codex-stream {
+    max-height: 58vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 9px;
+    padding-right: 4px;
   }
 
-  .timeline {
-    max-height: 46vh; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 5px;
-    padding-right: 3px;
+  .step-divider {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--gc-muted); font-size: 11px; margin: 2px 0;
   }
-  .ev {
-    display: flex; align-items: flex-start; gap: 8px;
-    padding: 5px 8px; border-radius: 6px;
-    background: var(--gc-surface); border-left: 3px solid var(--gc-border);
-    font-size: 11.5px; line-height: 1.45;
+  .step-divider::before, .step-divider::after {
+    content: ""; flex: 1; height: 1px; background: var(--gc-border);
+  }
+  .step-divider-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 9px; border-radius: 99px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    font-family: var(--gc-mono); font-size: 10.5px; white-space: nowrap;
+  }
+
+  /* Thinking Card */
+  .step-think {
+    border: 1px solid var(--gc-border);
+    background: var(--gc-surface);
+    border-radius: 9px;
+    overflow: hidden;
     animation: evIn .18s var(--gc-ease);
   }
-  @keyframes evIn {
-    from { opacity: 0; transform: translateX(-4px); }
-    to { opacity: 1; transform: translateX(0); }
+  .step-think-head {
+    width: 100%; justify-content: space-between;
+    background: transparent; border: 0; border-radius: 0;
+    padding: 7px 10px; font-size: 12px; color: var(--gc-muted); font-weight: 600;
   }
-  .ev-cmd { border-left-color: var(--gc-info); }
-  .ev-file { border-left-color: var(--gc-warn); }
-  .ev-reply { border-left-color: var(--gc-ok); }
-  .ev-err { border-left-color: var(--gc-danger); background: var(--gc-danger-soft); }
-  .ev-ts {
-    font-family: var(--gc-mono); font-size: 10.5px; color: var(--gc-muted);
-    white-space: nowrap; flex-shrink: 0; padding-top: 1px;
+  .step-think-head:hover:not(:disabled) { background: rgba(128, 138, 154, 0.08); border-color: transparent; }
+  .step-think-left { display: inline-flex; align-items: center; gap: 6px; color: var(--gc-text); }
+  .step-think-body {
+    padding: 0 11px 9px; font-size: 12px; line-height: 1.55; color: var(--gc-muted);
+    white-space: pre-wrap; word-break: break-word; border-top: 1px dashed var(--gc-border);
+    padding-top: 8px;
   }
-  .ev-txt { font-family: var(--gc-mono); white-space: pre-wrap; word-break: break-word; }
+  .step-think-body[hidden] { display: none; }
 
-  .code-pane {
-    max-height: 48vh; overflow-y: auto;
+  /* Command Execution Card (Codex Terminal Style) */
+  .step-cmd {
+    border: 1px solid var(--gc-border);
+    background: var(--gc-bg);
+    border-radius: 9px;
+    overflow: hidden;
+    animation: evIn .18s var(--gc-ease);
+  }
+  .step-cmd-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; cursor: pointer;
+    background: var(--gc-surface);
+    transition: background .15s;
+  }
+  .step-cmd-head:hover { background: rgba(128, 138, 154, 0.14); }
+  .step-cmd-title {
+    display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1;
+    font-family: var(--gc-mono); font-size: 11.5px; font-weight: 600; color: var(--gc-text);
+  }
+  .step-cmd-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step-cmd-right { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .exit-badge {
+    font-family: var(--gc-mono); font-size: 10.5px; font-weight: 600;
+    padding: 1px 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .exit-run { background: var(--gc-info-soft); color: var(--gc-info); }
+  .exit-ok { background: var(--gc-ok-soft); color: var(--gc-ok); }
+  .exit-fail { background: var(--gc-danger-soft); color: var(--gc-danger); }
+  .spin-ring {
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 1.6px solid currentColor; border-top-color: transparent;
+    animation: spin .75s linear infinite; display: inline-block;
+  }
+  .step-cmd-body {
+    background: var(--gc-term-bg); color: var(--gc-term-fg);
+    padding: 9px 11px; font-family: var(--gc-mono); font-size: 11.5px; line-height: 1.5;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .step-cmd-body[hidden] { display: none; }
+  .step-cmd-full { color: #38bdf8; margin-bottom: 6px; white-space: pre-wrap; word-break: break-all; font-weight: 600; }
+  .step-cmd-out {
+    max-height: 220px; overflow-y: auto;
+    color: var(--gc-term-fg); white-space: pre-wrap; word-break: break-word;
+    user-select: text;
+  }
+  .step-cmd-empty { color: var(--gc-term-muted); font-style: italic; }
+
+  /* File Changes Card */
+  .step-files {
+    border: 1px solid var(--gc-border);
+    background: var(--gc-surface);
+    border-radius: 9px;
+    padding: 8px 10px;
+    animation: evIn .18s var(--gc-ease);
+  }
+  .step-files-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; font-weight: 650; color: var(--gc-text); margin-bottom: 6px;
+  }
+  .fc-list { display: flex; flex-direction: column; gap: 4px; }
+  .fc-row {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--gc-mono); font-size: 11.5px;
+    background: var(--gc-card); border: 1px solid var(--gc-border);
+    border-radius: 6px; padding: 4px 8px;
+  }
+  .fc-kind {
+    font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; text-transform: uppercase;
+  }
+  .fc-add { background: var(--gc-ok-soft); color: var(--gc-ok); }
+  .fc-update { background: var(--gc-warn-soft); color: var(--gc-warn); }
+  .fc-delete { background: var(--gc-danger-soft); color: var(--gc-danger); }
+  .fc-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Codex Message Bubble + Markdown Typography */
+  .step-msg {
+    border: 1px solid rgba(15, 118, 110, 0.24);
+    background: var(--gc-card);
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    animation: evIn .2s var(--gc-ease);
+  }
+  .step-msg-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--gc-border);
+  }
+  .step-msg-who {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 700; color: var(--gc-accent);
+  }
+
+  /* Error / Reconnect Step */
+  .step-err {
+    border-radius: 8px; padding: 7px 10px; font-family: var(--gc-mono); font-size: 11.5px;
+    display: flex; align-items: flex-start; gap: 8px; animation: evIn .18s var(--gc-ease);
+  }
+  .step-err-warn { background: var(--gc-warn-soft); border: 1px solid rgba(245, 158, 11, 0.3); color: var(--gc-warn); }
+  .step-err-bad { background: var(--gc-danger-soft); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--gc-danger); }
+
+  /* Live typing indicator */
+  .live-typing {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 11px; border-radius: 8px;
+    background: var(--gc-surface); border: 1px dashed var(--gc-border);
+    color: var(--gc-muted); font-size: 11.5px; align-self: flex-start;
+  }
+  .typing-dots { display: inline-flex; gap: 3px; }
+  .typing-dots i {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--gc-ok);
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing-dots i:nth-child(2) { animation-delay: .18s; }
+  .typing-dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes bounce {
+    0%, 80%, 100% { opacity: .35; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1.1); }
+  }
+  @keyframes evIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Markdown Styles */
+  .md-body { font-size: 12.5px; line-height: 1.62; color: var(--gc-text); user-select: text; }
+  .md-body > *:first-child { margin-top: 0; }
+  .md-body > *:last-child { margin-bottom: 0; }
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+    font-weight: 700; line-height: 1.35; margin: 10px 0 5px; color: var(--gc-text);
+  }
+  .md-body h1 { font-size: 15px; }
+  .md-body h2 { font-size: 13.8px; }
+  .md-body h3 { font-size: 13px; }
+  .md-body p { margin: 5px 0; }
+  .md-body ul, .md-body ol { margin: 5px 0 5px 18px; }
+  .md-body li { margin: 2px 0; }
+  .md-body blockquote {
+    margin: 6px 0; padding: 4px 10px;
+    border-left: 3px solid var(--gc-accent);
+    background: var(--gc-surface); border-radius: 0 6px 6px 0;
+    color: var(--gc-muted);
+  }
+  .md-body code.md-inline {
+    font-family: var(--gc-mono); font-size: 11.5px;
     background: var(--gc-surface); border: 1px solid var(--gc-border);
-    border-radius: 8px; padding: 10px;
+    padding: 1px 4px; border-radius: 4px;
+  }
+  .md-code-wrap {
+    margin: 7px 0; border-radius: 8px; overflow: hidden;
+    background: var(--gc-term-bg); border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .md-code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 9px; background: rgba(255, 255, 255, 0.05);
+    font-family: var(--gc-mono); font-size: 10.5px; color: var(--gc-term-muted);
+  }
+  .md-code-copy {
+    background: transparent; border: 1px solid rgba(148, 163, 184, 0.25);
+    color: var(--gc-term-fg); padding: 1px 6px; font-size: 10px; border-radius: 4px;
+  }
+  .md-code-wrap pre {
+    padding: 9px 10px; overflow-x: auto;
+    font-family: var(--gc-mono); font-size: 11.5px; line-height: 1.5;
+    color: var(--gc-term-fg); white-space: pre;
+  }
+
+  .output-wrap {
+    max-height: 58vh; overflow-y: auto;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    border-radius: 9px; padding: 12px;
+  }
+  .code-pane {
+    max-height: 58vh; overflow-y: auto;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    border-radius: 9px; padding: 10px;
     font-family: var(--gc-mono); font-size: 12px; line-height: 1.55;
     white-space: pre-wrap; user-select: text;
   }
@@ -556,7 +706,7 @@
           </label>
           <div class="ctrl-item">
             <label for="cfgMaxReads">单轮直读上限</label>
-            <input id="cfgMaxReads" type="number" min="0" max="10" step="1" title="单轮允许 Gemini 直接 read_file 的源码文件数上限（超出自动转派 gpt_ask）" />
+            <input id="cfgMaxReads" type="number" min="0" max="10" step="1" title="单轮允许 Gemini 直接 read_file 的源码文件数上限" />
           </div>
           <button id="saveCfg" class="btn-primary">保存策略</button>
         </div>
@@ -594,22 +744,28 @@
           <div id="dMeta" class="d-sub"></div>
         </div>
         <div class="d-actions">
-          <button id="copyThread">
+          <button id="copyThread" class="btn-xs">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>
-            复制 thread_id
+            thread_id
           </button>
-          <button id="copyOutput">
+          <button id="copyOutput" class="btn-xs">
             <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5.5L12.5 5.5v8a1 1 0 0 1-1 1h-7.5a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/><path d="M9.5 2.5v3h3"/></svg>
             复制输出
           </button>
-          <button id="cancelDetail" class="btn-danger" hidden>
-            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" stroke="none"/></svg>
+          <button id="cancelDetail" class="btn-danger btn-xs" hidden>
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" stroke="none"/></svg>
             停止任务
           </button>
         </div>
       </div>
 
-      <div class="meta-grid">
+      <div class="info-strip">
+        <span id="chipCwd" class="info-chip" title="">📁 —</span>
+        <span id="chipThread" class="info-chip" title="">🧵 待生成</span>
+        <span id="chipFiles" class="info-chip">📄 0 变更</span>
+        <button id="togglePaths" class="btn-ghost btn-xs info-chip-btn">路径详情 ▾</button>
+      </div>
+      <div id="pathDrawer" class="path-drawer" hidden>
         <span class="m-key">工作目录</span><span id="dCwd" class="m-val"></span>
         <span class="m-key">会话 ID</span><span id="dThread" class="m-val"></span>
         <span class="m-key">变更文件</span><div id="dFiles" class="m-val chip-list"></div>
@@ -619,22 +775,28 @@
       <div id="dErrors" class="err-box" hidden></div>
 
       <div class="tabs" role="tablist" aria-label="任务详情视图">
-        <button class="tab-btn" role="tab" data-tab="timeline" aria-selected="true">
-          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h2.5l1.5-4 2.5 8 1.8-4H14"/></svg>
-          时间线 <span id="evCount" class="tab-badge">0</span>
-        </button>
-        <button class="tab-btn" role="tab" data-tab="output" aria-selected="false">
-          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 7.5h10M3 11h6.5"/></svg>
-          完整输出 <span id="outChars" class="tab-badge">0</span>
-        </button>
-        <button class="tab-btn" role="tab" data-tab="prompt" aria-selected="false">
-          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l3 3-3 3M8.5 11h3.5"/></svg>
-          任务指令
-        </button>
+        <div class="tab-group">
+          <button class="tab-btn" role="tab" data-tab="timeline" aria-selected="true">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h2.5l1.5-4 2.5 8 1.8-4H14"/></svg>
+            执行流 <span id="evCount" class="tab-badge">0</span>
+          </button>
+          <button class="tab-btn" role="tab" data-tab="output" aria-selected="false">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h10M3 7.5h10M3 11h6.5"/></svg>
+            完整输出 <span id="outChars" class="tab-badge">0</span>
+          </button>
+          <button class="tab-btn" role="tab" data-tab="prompt" aria-selected="false">
+            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l3 3-3 3M8.5 11h3.5"/></svg>
+            任务指令
+          </button>
+        </div>
+        <button id="toggleRawOut" class="btn-ghost btn-xs" hidden>查看原文</button>
       </div>
 
-      <div id="pane-timeline" class="pane timeline"></div>
-      <pre id="pane-output" class="pane code-pane" hidden></pre>
+      <div id="pane-timeline" class="pane codex-stream"></div>
+      <div id="pane-output" class="pane" hidden>
+        <div id="outRendered" class="output-wrap md-body"></div>
+        <pre id="outRaw" class="code-pane" hidden></pre>
+      </div>
       <pre id="pane-prompt" class="pane code-pane" hidden></pre>
     </section>
   </main>
@@ -662,13 +824,21 @@
   let selectedId = '';
   let activeTab = 'timeline';
   let userPickedTab = false;
+  let showRawOutput = false;
   let busy = false;
   let detailSeq = 0;
   let lastOutputText = '';
   let lastThreadId = '';
   let quotaState = null;
   let lastPct = { q5Val: null, q7Val: null };
-  let usageCfg = { quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0, auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true, max_direct_reads: 2 };
+  let lastStreamSig = '';
+  let lastOutputRenderedSig = '';
+  let pollTimer = null;
+  const openStepKeys = new Set();
+  let usageCfg = {
+    quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0,
+    auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true, max_direct_reads: 2,
+  };
 
   function toast(msg) {
     const el = $('toast');
@@ -741,6 +911,15 @@
     return parts[parts.length - 1] || p;
   }
 
+  function stripPsWrapper(cmd) {
+    let s = String(cmd || '').trim();
+    s = s.replace(/^"(?:[^"]*\\)?powershell\.exe"\s+(?:-NoProfile\s+)?-Command\s+/i, '');
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      s = s.slice(1, -1);
+    }
+    return s.trim();
+  }
+
   function makeEmpty(msg) {
     const box = document.createElement('div');
     box.className = 'empty-state';
@@ -760,6 +939,386 @@
     span.textContent = msg;
     box.append(svg, span);
     return box;
+  }
+
+  // Safe DOM Markdown renderer (zero raw HTML injection)
+  function appendInlineMd(parent, text) {
+    const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+    let last = 0, m;
+    while ((m = tokenRe.exec(text)) !== null) {
+      if (m.index > last) parent.append(document.createTextNode(text.slice(last, m.index)));
+      const tok = m[0];
+      if (tok.startsWith('**') && tok.endsWith('**')) {
+        const strong = document.createElement('strong');
+        strong.textContent = tok.slice(2, -2);
+        parent.append(strong);
+      } else if (tok.startsWith('`') && tok.endsWith('`')) {
+        const code = document.createElement('code');
+        code.className = 'md-inline';
+        code.textContent = tok.slice(1, -1);
+        parent.append(code);
+      } else if (tok.startsWith('*') && tok.endsWith('*')) {
+        const em = document.createElement('em');
+        em.textContent = tok.slice(1, -1);
+        parent.append(em);
+      }
+      last = tokenRe.lastIndex;
+    }
+    if (last < text.length) parent.append(document.createTextNode(text.slice(last)));
+  }
+
+  function renderMarkdownInto(container, markdown) {
+    const frag = document.createDocumentFragment();
+    const src = String(markdown || '').replace(/\r\n/g, '\n');
+    const blocks = src.split(/(```[a-zA-Z0-9_-]*\n[\s\S]*?```)/g);
+    for (const part of blocks) {
+      if (!part) continue;
+      if (part.startsWith('```') && part.endsWith('```')) {
+        const firstNl = part.indexOf('\n');
+        const lang = firstNl > 3 ? part.slice(3, firstNl).trim() : 'code';
+        const codeText = firstNl >= 0 ? part.slice(firstNl + 1, -3) : part.slice(3, -3);
+        const wrap = document.createElement('div');
+        wrap.className = 'md-code-wrap';
+        const head = document.createElement('div');
+        head.className = 'md-code-head';
+        const lspan = document.createElement('span');
+        lspan.textContent = lang || 'text';
+        const cbtn = document.createElement('button');
+        cbtn.className = 'md-code-copy';
+        cbtn.textContent = '复制';
+        cbtn.onclick = () => copyText(codeText, '代码段');
+        head.append(lspan, cbtn);
+        const pre = document.createElement('pre');
+        pre.textContent = codeText.replace(/\n$/, '');
+        wrap.append(head, pre);
+        frag.append(wrap);
+        continue;
+      }
+
+      const lines = part.split('\n');
+      let listEl = null;
+      let listTag = '';
+      const flushList = () => {
+        if (listEl) { frag.append(listEl); listEl = null; listTag = ''; }
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine;
+        const trimmed = line.trim();
+        if (!trimmed) { flushList(); continue; }
+
+        const hm = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+        if (hm) {
+          flushList();
+          const h = document.createElement('h' + hm[1].length);
+          appendInlineMd(h, hm[2]);
+          frag.append(h);
+          continue;
+        }
+        if (trimmed.startsWith('> ')) {
+          flushList();
+          const bq = document.createElement('blockquote');
+          appendInlineMd(bq, trimmed.slice(2));
+          frag.append(bq);
+          continue;
+        }
+        const ulm = /^[-*]\s+(.+)$/.exec(trimmed);
+        if (ulm) {
+          if (listTag !== 'ul') { flushList(); listEl = document.createElement('ul'); listTag = 'ul'; }
+          const li = document.createElement('li');
+          appendInlineMd(li, ulm[1]);
+          listEl.append(li);
+          continue;
+        }
+        const olm = /^\d+\.\s+(.+)$/.exec(trimmed);
+        if (olm) {
+          if (listTag !== 'ol') { flushList(); listEl = document.createElement('ol'); listTag = 'ol'; }
+          const li = document.createElement('li');
+          appendInlineMd(li, olm[1]);
+          listEl.append(li);
+          continue;
+        }
+        flushList();
+        const p = document.createElement('p');
+        appendInlineMd(p, line);
+        frag.append(p);
+      }
+      flushList();
+    }
+    container.replaceChildren(frag);
+  }
+
+  // Group raw events.jsonl into rich Codex GUI steps (merges started + completed by item_id)
+  function normalizeStepFromLegacy(ev) {
+    const t = String(ev.text || '');
+    if (t.includes('会话已启动')) return { kind: 'session', elapsed_s: ev.elapsed_s, text: t };
+    if (t.includes('turn.started') || t.includes('开始思考与执行')) return { kind: 'turn', phase: 'started', elapsed_s: ev.elapsed_s };
+    if (t.includes('本轮完成')) return { kind: 'turn', phase: 'completed', elapsed_s: ev.elapsed_s, text: t };
+    if (t.startsWith('[GPT ERROR]')) {
+      const msg = t.replace(/^\[GPT ERROR\]\s*/, '');
+      return { kind: 'error', elapsed_s: ev.elapsed_s, message: msg, is_reconnect: msg.toLowerCase().includes('reconnecting') };
+    }
+    if (t.startsWith('[GPT 思考]')) return { kind: 'reasoning', phase: 'completed', elapsed_s: ev.elapsed_s, text: t.replace(/^\[GPT 思考\]\s*/, '') };
+    if (t.startsWith('[GPT 回复]')) return { kind: 'message', phase: 'completed', elapsed_s: ev.elapsed_s, text: t.replace(/^\[GPT 回复\]\s*/, '') };
+    if (t.startsWith('[GPT file]')) {
+      const raw = t.replace(/^\[GPT file\]\s*/, '');
+      const changes = raw.split(',').map(x => x.trim()).filter(Boolean).map(x => {
+        const idx = x.indexOf(':');
+        return idx > 0 ? { kind: x.slice(0, idx), path: x.slice(idx + 1) } : { kind: 'update', path: x };
+      });
+      return { kind: 'file_change', phase: 'completed', elapsed_s: ev.elapsed_s, changes };
+    }
+    if (t.startsWith('[GPT cmd done')) {
+      const m = /^\[GPT cmd done \(exit=([^)]+)\)\]\s+\$\s+([\s\S]*)$/.exec(t);
+      const exitCode = m ? (m[1] === 'None' ? null : Number(m[1])) : 0;
+      const body = m ? m[2] : t;
+      const arrow = body.indexOf(' -> ');
+      return {
+        kind: 'command', phase: 'completed', elapsed_s: ev.elapsed_s,
+        command: arrow > 0 ? body.slice(0, arrow) : body,
+        exit_code: Number.isFinite(exitCode) ? exitCode : 0,
+        output: arrow > 0 ? body.slice(arrow + 4) : '',
+      };
+    }
+    if (t.startsWith('[GPT cmd]')) {
+      return { kind: 'command', phase: 'started', elapsed_s: ev.elapsed_s, command: t.replace(/^\[GPT cmd\]\s+\$\s*/, ''), output: '' };
+    }
+    return { kind: 'note', elapsed_s: ev.elapsed_s, text: t };
+  }
+
+  function groupCodexSteps(events) {
+    const steps = [];
+    const byItemId = new Map();
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      const d = ev.detail && typeof ev.detail === 'object' ? { ...ev.detail, elapsed_s: ev.elapsed_s, rawText: ev.text } : normalizeStepFromLegacy(ev);
+      const itemId = d.item_id;
+      if (itemId && byItemId.has(itemId)) {
+        const prev = byItemId.get(itemId);
+        Object.assign(prev, d, {
+          started_s: prev.started_s ?? prev.elapsed_s,
+          elapsed_s: ev.elapsed_s,
+          command: d.command || prev.command,
+        });
+      } else {
+        d.key = itemId || `${d.kind}_${i}`;
+        d.started_s = ev.elapsed_s;
+        steps.push(d);
+        if (itemId) byItemId.set(itemId, d);
+      }
+    }
+    return steps;
+  }
+
+  function buildStepElement(step, jobActive) {
+    if (step.kind === 'session' || step.kind === 'turn') {
+      const div = document.createElement('div');
+      div.className = 'step-divider';
+      const pill = document.createElement('span');
+      pill.className = 'step-divider-pill';
+      if (step.kind === 'session') {
+        pill.textContent = `+${Math.floor(step.elapsed_s || 0)}s · 会话已建立`;
+      } else if (step.phase === 'started') {
+        pill.textContent = `+${Math.floor(step.elapsed_s || 0)}s · 开始推理与执行`;
+      } else {
+        const u = step.usage && typeof step.usage === 'object' ? step.usage : null;
+        const tokTxt = u ? ` · 入 ${fmtNum(u.input_tokens)} / 出 ${fmtNum(u.output_tokens)}` : (step.text ? '' : '');
+        pill.textContent = `+${Math.floor(step.elapsed_s || 0)}s · 本轮完成${tokTxt}`;
+      }
+      div.append(pill);
+      return div;
+    }
+
+    if (step.kind === 'reasoning') {
+      const box = document.createElement('div');
+      box.className = 'step-think';
+      const key = 'think_' + step.key;
+      const head = document.createElement('button');
+      head.className = 'step-think-head';
+      const left = document.createElement('span');
+      left.className = 'step-think-left';
+      left.innerHTML = '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4M6.5 14h3M5.2 9.8A4.2 4.2 0 1 1 10.8 9.8c-.6.6-.8 1.1-.8 2.2H6c0-1.1-.2-1.6-.8-2.2Z"/></svg>';
+      const tSpan = document.createElement('span');
+      const preview = String(step.text || '').replace(/\s+/g, ' ').slice(0, 68);
+      tSpan.textContent = preview ? `思考过程 · ${preview}${String(step.text || '').length > 68 ? '…' : ''}` : '思考过程';
+      left.append(tSpan);
+
+      const right = document.createElement('span');
+      right.className = 'sub';
+      const isOpen = openStepKeys.has(key);
+      right.textContent = `+${Math.floor(step.elapsed_s || 0)}s · ${isOpen ? '收起 ▴' : '展开 ▾'}`;
+      head.append(left, right);
+
+      const body = document.createElement('div');
+      body.className = 'step-think-body';
+      body.hidden = !isOpen;
+      body.textContent = step.text || '';
+
+      head.onclick = () => {
+        const nextOpen = body.hidden;
+        body.hidden = !nextOpen;
+        if (nextOpen) openStepKeys.add(key); else openStepKeys.delete(key);
+        right.textContent = `+${Math.floor(step.elapsed_s || 0)}s · ${nextOpen ? '收起 ▴' : '展开 ▾'}`;
+      };
+      box.append(head, body);
+      return box;
+    }
+
+    if (step.kind === 'command') {
+      const box = document.createElement('div');
+      box.className = 'step-cmd';
+      const key = 'cmd_' + step.key;
+      const running = step.phase === 'started' && jobActive;
+      const hasOutput = Boolean(step.output && step.output.trim());
+      if (!openStepKeys.has(key + '_init')) {
+        openStepKeys.add(key + '_init');
+        if (hasOutput && step.output.length < 1800) openStepKeys.add(key);
+      }
+
+      const head = document.createElement('div');
+      head.className = 'step-cmd-head';
+      const title = document.createElement('div');
+      title.className = 'step-cmd-title';
+      title.innerHTML = '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5l3 3-3 3M8 11h4.5"/></svg>';
+      const cmdTxt = document.createElement('span');
+      cmdTxt.className = 'step-cmd-txt';
+      cmdTxt.textContent = stripPsWrapper(step.command || '') || '执行命令';
+      cmdTxt.title = step.command || '';
+      title.append(cmdTxt);
+
+      const right = document.createElement('div');
+      right.className = 'step-cmd-right';
+      const dur = document.createElement('span');
+      dur.className = 'sub';
+      dur.textContent = `+${Math.floor(step.elapsed_s || 0)}s`;
+
+      const badge = document.createElement('span');
+      if (running) {
+        badge.className = 'exit-badge exit-run';
+        const sp = document.createElement('span');
+        sp.className = 'spin-ring';
+        const st = document.createElement('span');
+        st.textContent = '执行中';
+        badge.append(sp, st);
+      } else if (step.exit_code === 0 || step.exit_code === null || step.exit_code === undefined) {
+        badge.className = 'exit-badge exit-ok';
+        badge.textContent = 'exit 0';
+      } else {
+        badge.className = 'exit-badge exit-fail';
+        badge.textContent = `exit ${step.exit_code}`;
+      }
+      right.append(dur, badge);
+      head.append(title, right);
+
+      const body = document.createElement('div');
+      body.className = 'step-cmd-body';
+      body.hidden = !openStepKeys.has(key);
+
+      const fullCmd = document.createElement('div');
+      fullCmd.className = 'step-cmd-full';
+      fullCmd.textContent = '$ ' + (step.command || '');
+      body.append(fullCmd);
+
+      const outDiv = document.createElement('div');
+      if (hasOutput) {
+        outDiv.className = 'step-cmd-out';
+        outDiv.textContent = step.output;
+      } else {
+        outDiv.className = 'step-cmd-empty';
+        outDiv.textContent = running ? '等待命令输出…' : '(无控制台输出)';
+      }
+      body.append(outDiv);
+
+      head.onclick = () => {
+        const nextOpen = body.hidden;
+        body.hidden = !nextOpen;
+        if (nextOpen) openStepKeys.add(key); else openStepKeys.delete(key);
+      };
+      box.append(head, body);
+      return box;
+    }
+
+    if (step.kind === 'file_change') {
+      const box = document.createElement('div');
+      box.className = 'step-files';
+      const head = document.createElement('div');
+      head.className = 'step-files-head';
+      const left = document.createElement('span');
+      const list = Array.isArray(step.changes) ? step.changes : [];
+      left.textContent = `文件变更 (${list.length})`;
+      const right = document.createElement('span');
+      right.className = 'sub';
+      right.textContent = `+${Math.floor(step.elapsed_s || 0)}s`;
+      head.append(left, right);
+
+      const fcList = document.createElement('div');
+      fcList.className = 'fc-list';
+      for (const ch of list) {
+        const row = document.createElement('div');
+        row.className = 'fc-row';
+        const k = String(ch.kind || 'update').toLowerCase();
+        const badge = document.createElement('span');
+        badge.className = 'fc-kind ' + (k === 'add' || k === 'create' ? 'fc-add' : (k === 'delete' || k === 'remove' ? 'fc-delete' : 'fc-update'));
+        badge.textContent = k === 'add' || k === 'create' ? '+ 新增' : (k === 'delete' || k === 'remove' ? '- 删除' : '~ 修改');
+        const pathEl = document.createElement('span');
+        pathEl.className = 'fc-path';
+        pathEl.textContent = ch.path || '';
+        pathEl.title = ch.path || '';
+        row.append(badge, pathEl);
+        fcList.append(row);
+      }
+      box.append(head, fcList);
+      return box;
+    }
+
+    if (step.kind === 'message') {
+      const box = document.createElement('div');
+      box.className = 'step-msg';
+      const head = document.createElement('div');
+      head.className = 'step-msg-head';
+      const who = document.createElement('span');
+      who.className = 'step-msg-who';
+      who.innerHTML = '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6Z"/></svg><span>Codex</span>';
+      const right = document.createElement('div');
+      right.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+      const ts = document.createElement('span');
+      ts.className = 'sub';
+      ts.textContent = `+${Math.floor(step.elapsed_s || 0)}s`;
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'btn-ghost btn-xs';
+      copyBtn.textContent = '复制';
+      copyBtn.onclick = () => copyText(step.text || '', '本步回复');
+      right.append(ts, copyBtn);
+      head.append(who, right);
+
+      const md = document.createElement('div');
+      md.className = 'md-body';
+      renderMarkdownInto(md, step.text || '');
+      box.append(head, md);
+      return box;
+    }
+
+    if (step.kind === 'error') {
+      const box = document.createElement('div');
+      box.className = 'step-err ' + (step.is_reconnect ? 'step-err-warn' : 'step-err-bad');
+      const ts = document.createElement('span');
+      ts.style.opacity = '0.8';
+      ts.textContent = `+${Math.floor(step.elapsed_s || 0)}s`;
+      const msg = document.createElement('span');
+      msg.textContent = step.is_reconnect ? `网络重连中：${step.message}` : (step.message || '执行错误');
+      box.append(ts, msg);
+      return box;
+    }
+
+    const fallback = document.createElement('div');
+    fallback.className = 'step-think';
+    const fbody = document.createElement('div');
+    fbody.className = 'step-think-body';
+    fbody.hidden = false;
+    fbody.style.borderTop = '0';
+    fbody.textContent = `+${Math.floor(step.elapsed_s || 0)}s  ${step.text || step.rawText || ''}`;
+    fallback.append(fbody);
+    return fallback;
   }
 
   async function api(path, options) {
@@ -872,9 +1431,7 @@
   }
 
   async function loadSettings() {
-    try {
-      applySettingsUI(await api('settings'));
-    } catch {}
+    try { applySettingsUI(await api('settings')); } catch {}
   }
 
   async function loadStats() {
@@ -895,15 +1452,7 @@
     ['timeline', 'output', 'prompt'].forEach(name => {
       $('pane-' + name).hidden = name !== tab;
     });
-  }
-
-  function eventClass(text) {
-    if (!text) return 'ev';
-    if (text.includes('[GPT ERROR]') || text.includes('ERROR:')) return 'ev ev-err';
-    if (text.includes('[GPT cmd')) return 'ev ev-cmd';
-    if (text.includes('[GPT file]')) return 'ev ev-file';
-    if (text.includes('[GPT 回复]') || text.includes('本轮完成')) return 'ev ev-reply';
-    return 'ev';
+    $('toggleRawOut').hidden = tab !== 'output';
   }
 
   async function cancelById(id, btn) {
@@ -916,7 +1465,7 @@
         body: JSON.stringify({ job_id: id }),
       });
       toast('已发送取消指令: ' + id);
-      await refreshJobs();
+      await refreshJobs(false);
     } catch (e) {
       toast('取消失败: ' + e.message);
     } finally {
@@ -999,6 +1548,25 @@
     list.replaceChildren(...cards);
   }
 
+  function renderOutputPane(text, running) {
+    const outSig = `${running ? 1 : 0}:${showRawOutput ? 1 : 0}:${text}`;
+    if (outSig === lastOutputRenderedSig) return;
+    lastOutputRenderedSig = outSig;
+
+    $('outRendered').hidden = showRawOutput;
+    $('outRaw').hidden = !showRawOutput;
+    $('toggleRawOut').textContent = showRawOutput ? '渲染视图' : '查看原文';
+
+    const fallback = running ? 'Codex 正在执行中，完整回复将在此实时落盘渲染…' : '暂无文本输出';
+    if (showRawOutput) {
+      setText('outRaw', text || fallback);
+    } else if (text) {
+      renderMarkdownInto($('outRendered'), text);
+    } else {
+      $('outRendered').replaceChildren(makeEmpty(fallback));
+    }
+  }
+
   async function selectJob(id, isPoll = false) {
     if (!id) {
       selectedId = '';
@@ -1009,6 +1577,8 @@
     selectedId = id;
     if (isNewSelection) {
       userPickedTab = false;
+      lastStreamSig = '';
+      lastOutputRenderedSig = '';
       renderJobList();
     }
 
@@ -1020,7 +1590,7 @@
       const running = isActive(s);
 
       if (isNewSelection && !userPickedTab) {
-        switchTab(running ? 'timeline' : 'output', false);
+        switchTab('timeline', false);
       }
 
       $('liveStrip').hidden = !running;
@@ -1030,13 +1600,20 @@
       const idlePart = running ? ` · 空闲 ${fmtDur(s.idle_s)}/${s.idle_timeout || 0}s` : '';
       setText('dMeta', `${s.mode} · ${s.model || 'default'} (${s.effort || 'low'}) · 耗时 ${fmtDur(s.elapsed_s)}${idlePart}`);
 
-      setText('dCwd', s.cwd || '—');
       lastThreadId = s.thread_id || '';
+      const fCount = Array.isArray(s.files_changed) ? s.files_changed.length : 0;
+      setText('chipCwd', `📁 ${baseName(s.cwd)}`);
+      $('chipCwd').title = s.cwd || '';
+      setText('chipThread', lastThreadId ? `🧵 ${lastThreadId.slice(0, 8)}…` : '🧵 待生成');
+      $('chipThread').title = lastThreadId || '等待生成会话 ID';
+      setText('chipFiles', `📄 ${fCount} 变更`);
+
+      setText('dCwd', s.cwd || '—');
       setText('dThread', lastThreadId || '待生成');
       $('copyThread').disabled = !lastThreadId;
 
       const filesEl = $('dFiles');
-      if (Array.isArray(s.files_changed) && s.files_changed.length) {
+      if (fCount) {
         filesEl.replaceChildren(...s.files_changed.map(f => {
           const chip = document.createElement('span');
           chip.className = 'file-chip';
@@ -1046,7 +1623,6 @@
       } else {
         filesEl.textContent = '—';
       }
-
       setText('dPath', d.output_file || s.response_file || '—');
 
       const errBox = $('dErrors');
@@ -1064,30 +1640,32 @@
       lastOutputText = d.output || '';
       $('copyOutput').disabled = !lastOutputText;
       setText('outChars', fmtNum(lastOutputText.length));
-      setText('pane-output', lastOutputText || (running ? 'GPT 正在执行中，完整回复将在此实时落盘显示…' : '暂无文本输出'));
+      renderOutputPane(lastOutputText, running);
       setText('pane-prompt', d.prompt || '—');
 
       const events = Array.isArray(d.events) ? d.events : [];
-      setText('evCount', String(events.length));
+      const steps = groupCodexSteps(events);
+      setText('evCount', String(steps.length));
+
       const tl = $('pane-timeline');
-      const stickBottom = tl.dataset.id !== id || (tl.scrollHeight - tl.scrollTop - tl.clientHeight < 28);
-      if (tl.dataset.id !== id || tl.childElementCount !== events.length) {
+      const lastEv = events[events.length - 1];
+      const streamSig = `${id}:${running ? 1 : 0}:${events.length}:${lastEv ? lastEv.ts : 0}`;
+      if (streamSig !== lastStreamSig) {
+        const stickBottom = tl.dataset.id !== id || (tl.scrollHeight - tl.scrollTop - tl.clientHeight < 36);
+        lastStreamSig = streamSig;
         tl.dataset.id = id;
-        if (!events.length) {
-          tl.replaceChildren(makeEmpty(running ? '等待事件流输出…' : '无事件记录'));
+
+        if (!steps.length && !running) {
+          tl.replaceChildren(makeEmpty('无步骤记录'));
         } else {
-          tl.replaceChildren(...events.map(ev => {
-            const row = document.createElement('div');
-            row.className = eventClass(ev.text);
-            const ts = document.createElement('span');
-            ts.className = 'ev-ts';
-            ts.textContent = '+' + Math.floor(ev.elapsed_s || 0) + 's';
-            const txt = document.createElement('span');
-            txt.className = 'ev-txt';
-            txt.textContent = String(ev.text || '');
-            row.append(ts, txt);
-            return row;
-          }));
+          const nodes = steps.map(step => buildStepElement(step, running));
+          if (running) {
+            const liveBar = document.createElement('div');
+            liveBar.className = 'live-typing';
+            liveBar.innerHTML = '<span class="typing-dots"><i></i><i></i><i></i></span><span>Codex 正在执行下一步…</span>';
+            nodes.push(liveBar);
+          }
+          tl.replaceChildren(...nodes);
         }
         if (stickBottom) tl.scrollTop = tl.scrollHeight;
       }
@@ -1099,6 +1677,11 @@
         setText('error', '加载任务详情失败: ' + e.message);
       }
     }
+  }
+
+  function schedulePoll(hasRunning) {
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => refreshJobs(false), hasRunning ? 2000 : 4000);
   }
 
   async function refreshJobs(manual = false) {
@@ -1129,9 +1712,11 @@
       await selectJob(stillVisible ? selectedId : nextId, true);
       await loadStats();
       if (manual) toast('已刷新列表与缓存');
+      schedulePoll(runningCount > 0);
     } catch (e) {
       $('error').hidden = false;
       setText('error', '获取任务列表失败: ' + e.message);
+      schedulePoll(false);
     } finally {
       busy = false;
       if (manual) setBtnLoading(btn, false, '刷新中', '刷新');
@@ -1159,6 +1744,17 @@
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.onclick = () => switchTab(btn.dataset.tab, true);
   });
+
+  $('togglePaths').onclick = () => {
+    const open = $('pathDrawer').hidden;
+    $('pathDrawer').hidden = !open;
+    $('togglePaths').textContent = open ? '路径详情 ▴' : '路径详情 ▾';
+  };
+
+  $('toggleRawOut').onclick = () => {
+    showRawOutput = !showRawOutput;
+    renderOutputPane(lastOutputText, isActive(allJobs.find(x => x.job_id === selectedId)));
+  };
 
   $('toggleCtrl').onclick = () => {
     const wrap = $('ctrlWrap');
@@ -1202,7 +1798,6 @@
   loadSettings();
   refreshJobs(false);
   loadQuota(false);
-  setInterval(() => refreshJobs(false), 3000);
   setInterval(updateQuotaCountdown, 1000);
 })();
 </script>

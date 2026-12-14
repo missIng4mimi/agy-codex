@@ -10,7 +10,7 @@ const app = new SidecarApp();
 const here = dirname(fileURLToPath(import.meta.url));
 const scripts = join(here, '../../scripts');
 const DATA_DIR = resolve(process.env.GPT_COMMANDER_DATA_DIR || process.env.PLUGIN_DATA ||
-  join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'gpt-commander'));
+  join(homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-codex'));
 const jobs = join(DATA_DIR, 'jobs');
 const CONFIG_PATH = join(DATA_DIR, 'usage_config.json');
 const CACHE_PATH = join(DATA_DIR, 'quota_cache.json');
@@ -216,7 +216,7 @@ app.api('/api/job', async ({ id }) => {
     try { if (line.trim()) events.push(JSON.parse(line)); }
     catch { /* incomplete trailing line during concurrent append */ }
   }
-  return { state, events, output, prompt, output_file: state.response_file };
+  return { state, events: events.slice(-300), output, prompt, output_file: state.response_file };
 }, 'GET');
 
 app.api('/api/cancel', async ({ job_id }) => {

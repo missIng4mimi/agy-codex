@@ -648,6 +648,9 @@ def _format_stream_event(evt: dict) -> str | None:
             return f"[GPT 回复] {text}" if text else None
         return None
 
+    if etype == "turn.started":
+        return "[GPT] 开始思考与执行"
+
     if etype == "turn.completed":
         usage = evt.get("usage")
         if isinstance(usage, dict):
@@ -661,6 +664,56 @@ def _format_stream_event(evt: dict) -> str | None:
         msg = evt.get("message") or (err_obj.get("message") if isinstance(err_obj, dict) else None)
         return f"[GPT ERROR] {msg}" if msg else "[GPT ERROR]"
 
+    return None
+
+
+def _extract_event_detail(evt: dict) -> dict[str, Any] | None:
+    etype = str(evt.get("type") or "")
+    if etype == "thread.started":
+        return {"kind": "session", "thread_id": str(evt.get("thread_id") or "")}
+    if etype == "turn.started":
+        return {"kind": "turn", "phase": "started"}
+    if etype == "turn.completed":
+        usage = evt.get("usage")
+        return {"kind": "turn", "phase": "completed", "usage": dict(usage) if isinstance(usage, dict) else {}}
+    if etype in ("error", "turn.failed"):
+        err_obj = evt.get("error")
+        msg = str(evt.get("message") or (err_obj.get("message") if isinstance(err_obj, dict) else "") or "")
+        return {"kind": "error", "message": msg, "is_reconnect": "reconnecting" in msg.lower()}
+    if etype in ("item.started", "item.completed"):
+        phase = "started" if etype == "item.started" else "completed"
+        item = evt.get("item")
+        if not isinstance(item, dict):
+            return None
+        itype = str(item.get("type") or "")
+        item_id = str(item.get("id") or "")
+        if itype == "command_execution":
+            return {
+                "kind": "command",
+                "phase": phase,
+                "item_id": item_id,
+                "command": str(item.get("command") or ""),
+                "exit_code": item.get("exit_code"),
+                "output": str(item.get("aggregated_output") or "")[:16000],
+            }
+        if itype == "file_change":
+            changes = [
+                {"kind": str(c.get("kind") or "update"), "path": str(c.get("path") or "")}
+                for c in (item.get("changes") or [])
+                if isinstance(c, dict)
+            ]
+            return {"kind": "file_change", "phase": phase, "item_id": item_id, "changes": changes}
+        if itype == "reasoning":
+            return {"kind": "reasoning", "phase": phase, "item_id": item_id, "text": str(item.get("text") or "")[:12000]}
+        if itype == "agent_message":
+            return {"kind": "message", "phase": phase, "item_id": item_id, "text": str(item.get("text") or "")[:32000]}
+        return {
+            "kind": "tool",
+            "phase": phase,
+            "item_id": item_id,
+            "tool_type": itype,
+            "text": json.dumps(item, ensure_ascii=False)[:4000],
+        }
     return None
 
 
@@ -775,7 +828,13 @@ class CodexJob:
     def _cancelled(self):
         return self._cancel_event.is_set() or bool(self._job_dir and (self._job_dir / "cancel.flag").exists())
 
-    def _emit_event(self, text: str, *, record_recent: bool = True) -> None:
+    def _emit_event(
+        self,
+        text: str,
+        *,
+        record_recent: bool = True,
+        detail: dict[str, Any] | None = None,
+    ) -> None:
         if not text:
             return
         if record_recent:
@@ -783,7 +842,7 @@ class CodexJob:
                 elapsed = max(0.0, time.monotonic() - self._started_mono) if self._started_mono else 0.0
                 self._recent_events.append(f"[{elapsed:.0f}s] {text}")
                 if self._job_dir:
-                    store.append_event_jsonl(self._job_dir / "events.jsonl", elapsed, text)
+                    store.append_event_jsonl(self._job_dir / "events.jsonl", elapsed, text, detail=detail)
                     self._flush()
         if self.on_event is not None:
             try:
@@ -981,8 +1040,9 @@ class CodexJob:
                                         self._files_changed.append(path)
 
                     formatted = _format_stream_event(evt)
-                    if formatted or self._job_dir:
-                        self._emit_event(formatted or f"[GPT] {etype}")
+                    detail = _extract_event_detail(evt)
+                    if formatted or (self._job_dir and detail):
+                        self._emit_event(formatted or f"[GPT] {etype}", detail=detail)
 
             def _read_stderr() -> None:
                 if proc.stderr is None:

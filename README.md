@@ -2,16 +2,19 @@
   <img src="assets/logo.svg" width="84" height="84" alt="AGY Codex Logo" />
 </p>
 
-<h1 align="center">AGY Codex (v3.3.0)</h1>
+<h1 align="center">AGY Codex (v3.4.0)</h1>
 
 <p align="center">
-  Antigravity 原生插件：全链路 90%+ 高频代码自动路由 · 磁盘额度缓存与定时轮询 · 用量管控 · 每 30 秒巡检 · 实时侧栏面板
+  Antigravity 原生插件：Codex GUI 分步流式渲染 · 90%+ 高频代码自动路由 · 磁盘额度缓存与定时轮询 · 用量管控 · 每 30 秒巡检
 </p>
 
 ---
 
 ## 核心特性
 
+- **Codex GUI 级分步实时流式渲染（v3.4.0）**：
+  - `gpt_worker.py` 完整落盘每一步结构化事件（思考过程、终端命令 + 退出码 + 控制台完整输出、文件增删改、Markdown 回复气泡、网络重连状态）。
+  - 侧栏「执行流」自动合并同一步骤的开始/结束态，支持思考过程折叠、暗色终端命令输出滚动、代码段一键复制与完整输出 Markdown 渲染视图。
 - **三层代码级自动触发（v3.3.0）**：
   - **`PreInvocation` Hook**：只要处于工程工作区且非纯确认短语，首轮即自动注入全链路 Codex 调度信号，若已有活跃后台任务则提醒复用 `job_id`。
   - **`PreToolUse` Hook**：单轮直读源码超上限（默认 2 个）自动拦截转派 `gpt_ask`，直接修改源码文件自动拦截转派 `gpt_edit`（自动放行文档、<=40 字单行热修及额度耗尽兜底，侧栏可一键调整）。

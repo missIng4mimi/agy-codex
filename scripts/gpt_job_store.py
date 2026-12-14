@@ -21,7 +21,7 @@ ACTIVE = ("pending", "running")
 
 def get_data_dir() -> Path:
     root = Path(os.getenv("GPT_COMMANDER_DATA_DIR") or os.getenv("PLUGIN_DATA")
-                or Path.home() / ".gemini" / "antigravity" / "plugin_data" / "gpt-commander").resolve()
+                or Path.home() / ".gemini" / "antigravity" / "plugin_data" / "agy-codex").resolve()
     (root / "jobs").mkdir(parents=True, exist_ok=True)
     return root
 
@@ -107,8 +107,15 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     atomic_write_text(path, json.dumps(data, ensure_ascii=False))
 
 
-def append_event_jsonl(events_path: Path, elapsed_s: float, text: str) -> None:
-    event = dict(ts=time.time(), elapsed_s=round(elapsed_s, 1), text=text)
+def append_event_jsonl(
+    events_path: Path,
+    elapsed_s: float,
+    text: str,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    event: dict[str, Any] = dict(ts=time.time(), elapsed_s=round(elapsed_s, 1), text=text)
+    if detail:
+        event["detail"] = detail
     with events_path.open("a", encoding="utf-8") as out:
         out.write(json.dumps(event, ensure_ascii=False) + "\n")
         out.flush()
