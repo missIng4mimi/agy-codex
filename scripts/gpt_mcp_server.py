@@ -20,7 +20,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import gpt_job_store as store
 import gpt_worker  # noqa: E402
 
-SERVER_NAME = "gpt-commander"
+SERVER_NAME = "agy-codex"
 SERVER_VERSION = "3.0.0"
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 

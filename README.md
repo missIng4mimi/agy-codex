@@ -1,6 +1,6 @@
-# GPT Commander v3.0.0
+# AGY Codex v3.0.0
 
-在 Antigravity 中通过本机 Codex 做只读调研、工作区编辑和 Git 审查。需要 Python 3.11+、已登录的 Codex 和用于侧栏的 Node.js。迁移安装目录时同步修改 `mcp_config.json` 的脚本绝对路径，然后重新加载插件。
+在 Antigravity 中通过本机 Codex 做只读调研、工作区编辑和 Git 审查。需要 Python 3.11+、已登录的 Codex 和用于侧栏的 Node.js。`mcp_config.json` 已使用 `PLUGIN_ROOT` 自动定位入口脚本，克隆或安装到任意插件目录即可直接使用。
 
 ## 启动与跟进
 
@@ -16,7 +16,7 @@
 
 ## 侧栏与排障
 
-- 打开辅助面板 **GPT Commander**。任务每 3 秒更新，额度缓存 30 秒，可手动刷新。选中任务查看时间线和全文、复制 thread_id 或取消。
+- 打开辅助面板 **AGY Codex**。任务每 3 秒更新，额度缓存 30 秒，可手动刷新。选中任务查看时间线和全文、复制 thread_id 或取消。
 - Stop hook 在同工作区仍有活跃 worker 且宿主完全空闲、因 NO_TOOL_CALL 停止时提醒继续巡检。达到 12 次后放行。它不能代替定时巡检。
 - 面板为空时核对 MCP、hook 和侧栏的数据目录。找不到 Codex 时运行 `python scripts/gpt_worker.py --check`，按需设置 `CODEX_CLI_PATH`。额度显示历史缓存时检查登录和网络。
 - 中断后先检查磁盘输出与实际 diff。持久化会话可用 `gpt_edit(cwd=原目录, prompt=剩余任务, resume=thread_id)` 续跑。Windows 编辑沿用 Codex 的 Windows 沙箱后端。若仍只读，请检查该后端已完成配置及工作区权限。

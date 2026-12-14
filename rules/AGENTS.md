@@ -1,4 +1,4 @@
-# GPT Commander v3.0.0
+# AGY Codex v3.0.0
 
 - **Codex-First 铁律**。工程执行目标 80%–90%+ 交给 Codex。读仓、定位、设计先派 `gpt_ask`，完整实现与自测派 `gpt_edit`，实质性改动（多文件或超过 30 行逻辑）再派 `gpt_review`。Gemini 负责澄清、编排、UI 联调、验收和汇报，避免批量读写源码。仅单行热修或 Codex 确实不可用、耗尽时兜底。MCP 不可用先回退 CLI。
 - 默认 `model="gpt-6.3-astra"`、`effort="low"`、`quota_guard=0`。复杂任务按需升至 medium、high、xhigh。要求自行读码、实现、运行检查并修复，返回精炼结果，不启动常驻服务。并发用 `wait_seconds=0`，隔离 worktree 或文件范围。

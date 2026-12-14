@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "gpt-commander": {
+    "agy-codex": {
       "command": "python",
       "args": [
         "-u",

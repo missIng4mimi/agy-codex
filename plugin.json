@@ -1,9 +1,10 @@
 {
-  "name": "gpt-commander",
-  "displayName": "GPT Commander",
+  "name": "agy-codex",
+  "displayName": "AGY Codex",
   "version": "3.0.0",
+  "author": "mimi44",
   "logo": "assets/logo.svg",
-  "repository": "https://github.com/yoursmistery-ui/gpt-commander",
+  "repository": "https://github.com/yoursmistery-ui/agy-codex",
   "description": "通过本机 Codex 执行调研、开发和审查。后台任务独立运行，逐条保存回复，每 30 秒跟进，支持重启后恢复和侧栏监控。",
   "suggestedPrompts": [
     "检查 GPT 额度和可用模型",

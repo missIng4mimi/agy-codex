@@ -1,9 +1,9 @@
 ---
-name: gpt-commander
-description: 使用 GPT Commander MCP 或本机 Codex CLI 完成代码库调研、设计、开发、自测、审查、后台进度巡检与中断恢复。适用于 GPT 或 Codex 工程任务。
+name: agy-codex
+description: 使用 AGY Codex MCP 或本机 Codex CLI 完成代码库调研、设计、开发、自测、审查、后台进度巡检与中断恢复。适用于 GPT 或 Codex 工程任务。
 ---
 
-# GPT Commander v3.0.0
+# AGY Codex v3.0.0
 
 ## Codex-First 派单
 
@@ -26,7 +26,7 @@ description: 使用 GPT Commander MCP 或本机 Codex CLI 完成代码库调研�
 1. 保存 job_id。收到 RUNNING 就重复 `gpt_job_status(job_id, wait_seconds=30)`，直到返回结果或异常终态。
 2. 长任务可改用宿主 `schedule(DurationSeconds=30, ...)`，在唤醒指令中写明 job_id、验收要求和后续动作。唤醒后用 `gpt_job_status(job_id, wait_seconds=0)`，仍运行就再安排一次，终态停止调度。没有 schedule 时继续长轮询。
 3. Stop hook 仅在 NO_TOOL_CALL、fullyIdle 为真、executionNum 小于 12 且当前工作区有活跃 worker 时提示继续。不要依赖 hook 自动安排下一轮。
-4. 用辅助面板 GPT Commander 查看 5h/7d 剩余额度、最近任务、指令、变更、事件和输出，或复制 thread_id。面板每 3 秒更新任务。跑偏时点取消或调用 `gpt_job_cancel(job_id)`，检查已写入的改动。
+4. 用辅助面板 AGY Codex 查看 5h/7d 剩余额度、最近任务、指令、变更、事件和输出，或复制 thread_id。面板每 3 秒更新任务。跑偏时点取消或调用 `gpt_job_cancel(job_id)`，检查已写入的改动。
 
 ## 零丢失恢复
 
