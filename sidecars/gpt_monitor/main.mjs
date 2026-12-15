@@ -98,8 +98,14 @@ async function loadUsageConfig() {
 }
 
 async function python(script, ...args) {
+  const isGemini = script === 'gemini_key_client.py';
+  if (isGemini) await ensureGeminiDefaults();
   const opts = { windowsHide: true, timeout: 30000, env: { ...process.env, PYTHONUTF8: '1',
     GPT_COMMANDER_DATA_DIR: DATA_DIR } };
+  if (isGemini) {
+    opts.env.GEMINI_BASE_URL = '';
+    opts.timeout = 130000;
+  }
   try {
     const { stdout } = await run('python', [join(scripts, script), ...args], opts);
     return JSON.parse(stdout);
@@ -337,8 +343,14 @@ const FALLBACK_GEMINI_MODELS = [
   'gemini-2.5-pro',
 ];
 
-function normalizeGeminiMode(raw) {
-  return String(raw || '').trim().toLowerCase() === 'vertex_express' ? 'vertex_express' : 'ai_studio';
+const GEMINI_DEFAULTS = { api_mode: 'ai_studio', timeout_s: 120, base_url: '' };
+
+// Preserve keys, model and other legacy fields while resetting hidden settings.
+async function ensureGeminiDefaults() {
+  const saved = (await readJsonFile(GEMINI_CONFIG_PATH)) || {};
+  if (Object.entries(GEMINI_DEFAULTS).some(([key, value]) => saved[key] !== value)) {
+    await atomicJsonWrite(GEMINI_CONFIG_PATH, { ...saved, ...GEMINI_DEFAULTS });
+  }
 }
 
 app.api('/api/gemini-config', async () => {
@@ -346,15 +358,12 @@ app.api('/api/gemini-config', async () => {
   const fileKey = String(saved.api_key || '').trim();
   const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   const activeKey = fileKey || envKey;
-  const apiMode = normalizeGeminiMode(saved.api_mode);
   return {
     has_key: Boolean(activeKey),
     key_masked: maskSecret(activeKey),
     source: fileKey ? 'local' : (envKey ? 'env' : 'none'),
     model: String(saved.model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
-    api_mode: apiMode,
-    base_url: String(saved.base_url || '').trim(),
-    timeout_s: clampInt(saved.timeout_s, 120, 15, 600),
+    ...GEMINI_DEFAULTS,
   };
 }, 'GET');
 
@@ -363,9 +372,7 @@ app.api('/api/gemini-config', async (body) => {
   const next = {
     api_key: body?.clear_key ? '' : (String(body?.api_key || '').trim() || String(prev.api_key || '').trim()),
     model: String(body?.model || prev.model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
-    api_mode: normalizeGeminiMode(body?.api_mode ?? prev.api_mode),
-    base_url: String(body?.base_url ?? prev.base_url ?? '').trim(),
-    timeout_s: clampInt(body?.timeout_s ?? prev.timeout_s, 120, 15, 600),
+    ...GEMINI_DEFAULTS,
   };
   await atomicJsonWrite(GEMINI_CONFIG_PATH, next);
   const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();

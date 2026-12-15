@@ -794,21 +794,6 @@
             <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
           </select>
         </div>
-        <div class="gem-field">
-          <label for="cfgGeminiMode">接入模式</label>
-          <select id="cfgGeminiMode">
-            <option value="ai_studio">Google AI Studio (generativelanguage)</option>
-            <option value="vertex_express">Vertex AI Express (aiplatform)</option>
-          </select>
-        </div>
-        <div class="gem-field">
-          <label for="cfgGeminiTimeout">请求超时（秒）</label>
-          <input id="cfgGeminiTimeout" type="number" min="15" max="600" step="15" value="120" style="width:100%;text-align:left;" />
-        </div>
-        <div class="gem-field" style="grid-column: 1 / -1;">
-          <label for="cfgGeminiBase">自定义 Base URL（可选，留空使用官方默认地址）</label>
-          <input id="cfgGeminiBase" type="text" placeholder="例如 https://generativelanguage.googleapis.com/v1beta" />
-        </div>
       </div>
       <div class="gem-actions">
         <span class="sub">Key 仅保存在本机隔离数据目录，绝不进入插件 Git 仓库</span>
@@ -2357,9 +2342,6 @@
           : '未配置 Key';
       }
       populateGeminiModelSelect(g.model || 'gemini-3.5-flash-lite');
-      if ($('cfgGeminiMode')) $('cfgGeminiMode').value = g.api_mode || 'ai_studio';
-      if ($('cfgGeminiTimeout')) $('cfgGeminiTimeout').value = String(g.timeout_s || 120);
-      if ($('cfgGeminiBase')) $('cfgGeminiBase').value = g.base_url || '';
     } catch {
       // ignore
     }
@@ -2481,9 +2463,9 @@
           body: JSON.stringify({
             api_key: $('cfgGeminiKey')?.value || '',
             model: $('cfgGeminiModel')?.value || 'gemini-3.5-flash-lite',
-            api_mode: $('cfgGeminiMode')?.value || 'ai_studio',
-            timeout_s: Number($('cfgGeminiTimeout')?.value || 120),
-            base_url: $('cfgGeminiBase')?.value || '',
+            api_mode: 'ai_studio',
+            timeout_s: 120,
+            base_url: '',
           }),
         });
         if ($('cfgGeminiKey')) $('cfgGeminiKey').value = '';
