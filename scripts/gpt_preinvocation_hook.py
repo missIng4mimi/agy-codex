@@ -67,26 +67,42 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     cfg = store.load_usage_config()
-    if not (cfg.get("enforce_codex_edit", True) or cfg.get("enforce_codex_read", True)):
+    if not (cfg.get("enforce_codex_edit", True) or cfg.get("enforce_codex_read", True) or cfg.get("enforce_codex_cmd", True)):
         return {}
     if _quota_exhausted(cfg):
         return {}
 
     user_input = str(payload.get("lastUserInput") or "").strip()
-    if not workspace_paths or not user_input or ACK_ONLY_PATTERN.match(user_input):
+    if not user_input or ACK_ONLY_PATTERN.match(user_input):
         return {}
 
     def_model = cfg.get("default_model", store.DEFAULT_MODEL)
     def_effort = cfg.get("default_effort", store.DEFAULT_EFFORT)
+
+    if not workspace_paths:
+        return {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": (
+                            "[AGY Codex 强力自动路由] 凡涉及代码分析、架构设计、排障、脚本编写或技术方案评估，"
+                            f"第一步优先派给 gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
+                            "支持 wait_seconds=0 并发与 resume=thread_id 续跑）。"
+                        )
+                    }
+                }
+            ]
+        }
     return {
         "injectSteps": [
             {
                 "systemMessage": {
                     "systemMessage": (
-                        "[AGY Codex 高频自动路由] 第一步优先把本轮代码调研、实现、重构、排障、脚本或 Review "
-                        "直接派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑；"
-                        f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort），"
-                        "不要自己批量 read_file 或手改源码，并每 30 秒巡检进度直至完成。"
+                        "[AGY Codex 强力自动路由] 默认第一步直接把本轮代码调研、实现、重构、排障、测试、脚本或 Review "
+                        "派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑；"
+                        f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort）。"
+                        "注意控制任务颗粒度：单次聚焦单一明确目标并写清范围边界与验收标准，大需求先拆成多个小任务再派单。"
+                        "不要自己连续 read_file、不要用 run_command 搜代码/跑测试、不要手改源码；派单后每 30 秒巡检进度直至完成。"
                     )
                 }
             }

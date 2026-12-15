@@ -1,7 +1,7 @@
 {
   "name": "agy-codex",
   "displayName": "AGY Codex",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "author": {
     "name": "missIng4mimi",
     "url": "https://github.com/missIng4mimi"
@@ -9,7 +9,7 @@
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/missIng4mimi/agy-codex",
   "repository": "https://github.com/missIng4mimi/agy-codex",
-  "description": "通过本机 Codex 高频主动执行调研、开发、测试与审查。后台任务独立落盘、每 30 秒巡检进度，支持磁盘额度缓存、定时轮询与用量管控。",
+  "description": "通过本机 Codex 高频精细派单完成调研、开发、测试与审查，集成额度重置券一键核销、Gemini API Key 分流（gemini_ask）以及 Codex/Gemini 双通道自然日/周/月统计面板。",
   "suggestedPrompts": [
     "检查 GPT 额度和今日用量统计",
     "请 GPT 审查当前变更，每 30 秒跟进直到完成",

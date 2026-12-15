@@ -409,6 +409,112 @@ def probe_quota(codex: str, env: dict[str, str], timeout: int = 15) -> dict[str,
     return _probe_quota_from_sessions(live_error=live_error)
 
 
+RESET_OUTCOME_MESSAGES: dict[str, str] = {
+    "reset": "已成功使用 1 张额度重置券，可用额度窗口已重置。",
+    "nothingToReset": "当前额度窗口暂不符合重置条件（无需重置或剩余额度过高）。",
+    "noCredit": "当前账号没有可用的额度重置券。",
+    "alreadyRedeemed": "该幂等键对应的重置请求已完成，无需重复提交。",
+}
+
+
+def consume_reset_credit(
+    codex: str,
+    env: dict[str, str],
+    *,
+    credit_id: str | None = None,
+    idempotency_key: str | None = None,
+    timeout: int = 20,
+) -> dict[str, object]:
+    """Redeem one Codex banked rate-limit reset credit via codex app-server stdio JSON-RPC."""
+    import uuid as _uuid
+
+    idem = (idempotency_key or "").strip() or str(_uuid.uuid4())
+    params: dict[str, object] = {"idempotencyKey": idem}
+    if credit_id:
+        params["creditId"] = credit_id
+
+    msgs = [
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"clientInfo": {"name": "gpt-commander-reset", "version": "1.0.0"}},
+        },
+        {"jsonrpc": "2.0", "id": 2, "method": "account/rateLimitResetCredit/consume", "params": params},
+    ]
+    payload = "\n".join(json.dumps(m) for m in msgs) + "\n"
+
+    proc: subprocess.Popen[str] | None = None
+    try:
+        proc = subprocess.Popen(
+            [codex, "app-server", "--listen", "stdio://"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+        assert proc.stdin is not None and proc.stdout is not None
+        proc.stdin.write(payload)
+        proc.stdin.flush()
+
+        q: queue.Queue[str | None] = queue.Queue()
+
+        def _reader() -> None:
+            try:
+                assert proc.stdout is not None
+                for raw in proc.stdout:
+                    q.put(raw)
+            finally:
+                q.put(None)
+
+        threading.Thread(target=_reader, daemon=True).start()
+        deadline = time.monotonic() + max(5, timeout)
+        while time.monotonic() < deadline:
+            remaining = max(0.1, deadline - time.monotonic())
+            try:
+                line = q.get(timeout=remaining)
+            except queue.Empty:
+                return {"ok": False, "error": f"codex app-server 重置请求超时（>{timeout}s）", "idempotency_key": idem}
+            if line is None:
+                break
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if msg.get("id") == 2:
+                if isinstance(msg.get("error"), dict):
+                    return {
+                        "ok": False,
+                        "error": str(msg["error"].get("message") or msg["error"]),
+                        "idempotency_key": idem,
+                    }
+                result = msg.get("result")
+                if isinstance(result, dict) and isinstance(result.get("outcome"), str):
+                    outcome = result["outcome"]
+                    out: dict[str, object] = {
+                        "ok": outcome in ("reset", "alreadyRedeemed"),
+                        "outcome": outcome,
+                        "message": RESET_OUTCOME_MESSAGES.get(outcome, f"重置返回状态：{outcome}"),
+                        "idempotency_key": idem,
+                    }
+                    if outcome == "reset":
+                        out["quota"] = probe_quota(codex, env, timeout=min(timeout, 20))
+                    return out
+                return {"ok": False, "error": "codex app-server 返回缺少 outcome 字段", "idempotency_key": idem}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "idempotency_key": idem}
+    finally:
+        kill_process_tree(proc)
+
+    return {"ok": False, "error": "codex app-server 提前退出，未收到重置响应", "idempotency_key": idem}
+
+
 def format_quota_text(quota: dict[str, object]) -> str:
     if not quota.get("ok"):
         return f"GPT 额度探测失败：{quota.get('error', '未知错误')}"
@@ -461,6 +567,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--check", action="store_true", help="Check Codex binary, auth file, proxy, and models.")
     p.add_argument("--list-models", action="store_true", help="Print cached model slugs and exit.")
     p.add_argument("--quota", action="store_true", help="Probe real-time GPT/Codex quota using 0 tokens and exit.")
+    p.add_argument("--reset-quota", action="store_true", help="Consume one banked Codex rate-limit reset credit and exit.")
+    p.add_argument("--credit-id", help="Optional specific reset credit ID to consume with --reset-quota.")
     p.add_argument(
         "--min-remaining",
         type=float,
@@ -1204,6 +1312,14 @@ def main() -> int:
         return 2
 
     env = build_env(args.proxy or None, args.no_proxy)
+
+    if args.reset_quota:
+        res = consume_reset_credit(codex, env, credit_id=args.credit_id, timeout=min(args.timeout or 20, 20))
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            print(res.get("message") or res.get("error") or json.dumps(res, ensure_ascii=False))
+        return 0 if res.get("ok") else 1
 
     if args.quota:
         quota = probe_quota(codex, env, timeout=min(args.timeout or 20, 20))

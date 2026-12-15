@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,18 @@ CODE_EXTS = {
 }
 
 ALWAYS_ALLOW_BASENAMES = {"skill.md", "agents.md", "gemini.md", "readme.md"}
+
+CMD_SEARCH_PATTERN = re.compile(
+    r"(?:^|[;&|\s])(?:get-content|gc|select-string|sls|rg|grep|egrep|fgrep|findstr)\b",
+    re.IGNORECASE,
+)
+
+CMD_DEV_PATTERN = re.compile(
+    r"(?:^|[;&|\s])(?:pytest|unittest|npm\s+(?:test|run)|pnpm\s+(?:test|run)|yarn\s+(?:test|run)|"
+    r"cargo\s+(?:test|build|check)|go\s+(?:test|build)|mvn\b|gradle\b|tsc\b|eslint\b|ruff\b|"
+    r"flake8\b|mypy\b|python\s+-c\b|node\s+-e\b)",
+    re.IGNORECASE,
+)
 
 
 def _is_under_internal_dir(path_str: str, artifact_dir: str) -> bool:
@@ -45,8 +58,8 @@ def _is_tiny_one_line_hotfix(tool_name: str, args: dict[str, Any]) -> bool:
     return (
         "\n" not in target
         and "\n" not in repl
-        and len(target) <= 40
-        and len(repl) <= 40
+        and len(target) <= 20
+        and len(repl) <= 20
     )
 
 
@@ -75,10 +88,37 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
 
     tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     tool_name = str(tool.get("name") or "")
-    if tool_name not in ("edit_file", "write_file", "read_file"):
+    if tool_name not in ("edit_file", "write_file", "read_file", "run_command"):
         return {"decision": "allow"}
 
     args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
+
+    if tool_name == "run_command":
+        if not cfg.get("enforce_codex_cmd", True):
+            return {"decision": "allow"}
+        cmd = str(args.get("CommandLine") or args.get("command") or "").strip()
+        if not cmd:
+            return {"decision": "allow"}
+        if "/.gemini/" in cmd.replace("\\", "/").lower():
+            return {"decision": "allow"}
+        if CMD_SEARCH_PATTERN.search(cmd):
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[AGY Codex 自动路由] 检测到通过 run_command 搜索或读取代码文件。"
+                    "请改用 gpt_ask(cwd=..., prompt=...) 让 Codex 一次性完成代码检索与分析。"
+                ),
+            }
+        if CMD_DEV_PATTERN.search(cmd):
+            return {
+                "decision": "deny",
+                "reason": (
+                    "[AGY Codex 自动路由] 检测到通过 run_command 执行测试/构建/检查或内联脚本。"
+                    "请优先通过 gpt_edit 或 gpt_ask 派给 Codex 执行并自测修复。"
+                ),
+            }
+        return {"decision": "allow"}
+
     if args.get("ArtifactMetadata"):
         return {"decision": "allow"}
 
@@ -98,7 +138,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
         if not cfg.get("enforce_codex_read", True):
             return {"decision": "allow"}
         conv_id = str(payload.get("conversationId") or "default")
-        limit = int(cfg.get("max_direct_reads", 2))
+        limit = int(cfg.get("max_direct_reads", 1))
         count = store.increment_turn_read_count(conv_id, path_str)
         if count > limit:
             return {

@@ -18,7 +18,8 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import gpt_job_store as store
-import gpt_worker  # noqa: E402
+import gpt_worker
+import gemini_key_client  # noqa: E402
 
 SERVER_NAME = "agy-codex"
 SERVER_VERSION = "3.1.0"
@@ -62,6 +63,9 @@ TOOLS = [
     _tool("gpt_quota", "Check Codex OAuth quota and reset windows (uses disk cache unless force=true).",
           {"min_remaining": dict(type="number"),
            "force": dict(type="boolean", default=False, description="Bypass disk cache and query live Codex quota.")}),
+    _tool("gpt_reset_quota", "Redeem one Codex banked rate-limit reset credit (requires confirm=true).",
+          {"confirm": dict(type="boolean", default=False, description="Must be true to actually consume a banked reset credit."),
+           "credit_id": dict(type="string", description="Optional specific reset credit ID.")}),
     _tool("gpt_models", "Check local Codex availability, authentication file and cached models.", {}),
     _tool("gpt_ask", "Delegate read-only analysis or debugging. Poll running jobs until completion.",
           {**COMMON, **SESSION}, "cwd", "prompt"),
@@ -78,6 +82,14 @@ TOOLS = [
                include_events=dict(type="boolean", default=False)), "job_id"),
     _tool("gpt_job_cancel", "Cancel a job and its process tree, preserving saved output.",
           dict(job_id=JOB_ID), "job_id"),
+    _tool("gemini_ask", "Call user's own Gemini API Key directly to offload heavy reading, summarization, or analysis without consuming Antigravity account quota.",
+          {
+              "prompt": dict(type="string", description="Task prompt or question for Gemini API Key"),
+              "files": dict(type="array", items=dict(type="string"), description="Optional list of local file paths to attach as context"),
+              "model": dict(type="string", description="Optional Gemini model override, e.g. gemini-2.5-flash or gemini-2.5-pro"),
+              "system_instruction": dict(type="string", description="Optional system instruction"),
+              "temperature": dict(type="number", minimum=0, maximum=2),
+          }, "prompt"),
 ]
 
 
@@ -267,6 +279,28 @@ def _handle_quota(arguments: dict[str, Any]) -> dict[str, Any]:
     return res
 
 
+def _handle_reset_quota(arguments: dict[str, Any]) -> dict[str, Any]:
+    codex = gpt_worker.find_codex_binary(use_cache=True)
+    if not codex:
+        return _text_result("ERROR: 未找到 codex.exe。", is_error=True)
+    env = gpt_worker.build_env(None, False)
+
+    if not arguments.get("confirm", False):
+        quota = gpt_worker.probe_quota(codex, env, timeout=20)
+        cnt = int(quota.get("reset_credits_available") or 0) if isinstance(quota, dict) else 0
+        return _text_result(
+            f"安全确认：当前可用额度重置券 {cnt} 张。如确认消耗 1 张重置券以重置 Codex 额度窗口，请传入 confirm=true。",
+            is_error=False,
+        )
+
+    credit_id = str(arguments.get("credit_id") or "").strip() or None
+    res = gpt_worker.consume_reset_credit(codex, env, credit_id=credit_id, timeout=20)
+    if res.get("ok") and isinstance(res.get("quota"), dict) and res["quota"].get("ok"):
+        cfg = store.load_usage_config()
+        store.save_quota_cache(res["quota"], cfg["quota_poll_interval_s"])
+    return _tool_result(res, is_error=not bool(res.get("ok")))
+
+
 def _handle_models() -> dict[str, Any]:
     codex = gpt_worker.find_codex_binary(use_cache=True)
     auth_file = Path.home() / ".codex" / "auth.json"
@@ -454,6 +488,8 @@ def _handle_tool_call(
 ) -> dict[str, Any]:
     if name == "gpt_quota":
         return _handle_quota(arguments)
+    if name == "gpt_reset_quota":
+        return _handle_reset_quota(arguments)
     if name == "gpt_models":
         return _handle_models()
     if name in ("gpt_ask", "gpt_edit", "gpt_review"):
@@ -469,6 +505,20 @@ def _handle_tool_call(
         return _tool_result(page, not page["ok"])
     if name == "gpt_job_cancel":
         return _handle_job_cancel(arguments)
+    if name == "gemini_ask":
+        res = gemini_key_client.call_gemini_ask(
+            prompt=str(arguments.get("prompt") or ""),
+            files=arguments.get("files") if isinstance(arguments.get("files"), list) else None,
+            model=str(arguments.get("model") or "").strip() or None,
+            system_instruction=str(arguments.get("system_instruction") or "").strip() or None,
+            temperature=arguments.get("temperature") if isinstance(arguments.get("temperature"), (int, float)) else None,
+        )
+        if not res.get("ok"):
+            return _text_result(f"ERROR: {res.get('error', 'Gemini API Key 调用失败')}", is_error=True)
+        u = res.get("usage") or {}
+        header = f"[Gemini API Key | {res.get('model')} | in={u.get('input_tokens', 0)} out={u.get('output_tokens', 0)}]"
+        warn = f"\nWarnings: {'; '.join(res['warnings'])}" if res.get("warnings") else ""
+        return _text_result(f"{header}{warn}\n\n{res.get('text', '')}", is_error=False)
     raise KeyError(f"Unknown tool: {name}")
 
 

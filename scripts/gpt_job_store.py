@@ -276,7 +276,8 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "auto_downgrade_effort": False,
     "enforce_codex_edit": True,
     "enforce_codex_read": True,
-    "max_direct_reads": 2,
+    "enforce_codex_cmd": True,
+    "max_direct_reads": 1,
     "default_model": DEFAULT_MODEL,
     "default_effort": DEFAULT_EFFORT,
 }
@@ -313,7 +314,8 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "auto_downgrade_effort": bool(src.get("auto_downgrade_effort", False)),
         "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
         "enforce_codex_read": bool(src.get("enforce_codex_read", True)),
-        "max_direct_reads": _clamp_num(src.get("max_direct_reads"), 2, 0, 10),
+        "enforce_codex_cmd": bool(src.get("enforce_codex_cmd", True)),
+        "max_direct_reads": _clamp_num(src.get("max_direct_reads"), 1, 0, 10),
         "default_model": _normalize_model(src.get("default_model")),
         "default_effort": _normalize_effort(src.get("default_effort")),
     }

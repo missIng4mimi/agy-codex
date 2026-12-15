@@ -2,15 +2,21 @@
   <img src="assets/logo.svg" width="84" height="84" alt="AGY Codex Logo" />
 </p>
 
-<h1 align="center">AGY Codex (v3.4.0)</h1>
+<h1 align="center">AGY Codex (v3.5.0)</h1>
 
 <p align="center">
-  Antigravity 原生插件：Codex GUI 分步流式渲染 · 90%+ 高频代码自动路由 · 磁盘额度缓存与定时轮询 · 用量管控 · 每 30 秒巡检
+  Antigravity 原生插件：Codex 精细高频自动路由 · 额度重置券一键核销 · Gemini API Key 分流 · 双通道自然日/周/月统计 · Codex GUI 分步流式渲染
 </p>
 
 ---
 
 ## 核心特性
+
+- **Gemini API Key 分流与双通道周期统计（v3.5.0）**：
+  - 新增 `gemini_ask` MCP 工具与零依赖 REST 客户端（`scripts/gemini_key_client.py`），支持侧栏「策略设置」配置个人 Gemini API Key / 默认模型 / Base URL，并将调用 Token 自动持久化至 `gemini_usage.jsonl`。
+  - 侧栏新增顶部 **「监控 / 统计」** 页签切换，统计页独立展示 **Codex (GPT)** 与 **Gemini API Key** 两份完整统计（当日 / 当周自然周 / 当月自然月 + 本月每日明细，支持双份总览与单通道筛选）。
+  - 接入 Codex 官方 `account/rateLimitResetCredit/consume` 协议，新增 `gpt_reset_quota(confirm=true)` 与侧栏醒目「使用重置券」高亮按钮。
+  - 强化精细派单与全链路自动路由：新增 `run_command` 搜代码/跑测拦截、收紧直读上限为 1 与单行热修为 <=20 字。
 
 - **Codex GUI 级分步实时流式渲染（v3.4.0）**：
   - `gpt_worker.py` 完整落盘每一步结构化事件（思考过程、终端命令 + 退出码 + 控制台完整输出、文件增删改、Markdown 回复气泡、网络重连状态）。
@@ -48,7 +54,7 @@ git clone https://github.com/missIng4mimi/agy-codex.git ~/.gemini/config/plugins
 
 ```text
 agy-codex/
-├── plugin.json                 # 插件清单 (v3.2.0)
+├── plugin.json                 # 插件清单 (v3.5.0)
 ├── mcp_config.json             # MCP Server 配置 (PLUGIN_ROOT 可移植入口)
 ├── hooks.json                  # PreToolUse / PreInvocation / Stop 三层 Hook 配置
 ├── assets/logo.svg             # 插件矢量图标

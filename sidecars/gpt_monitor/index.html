@@ -80,13 +80,14 @@
     to { transform: rotate(360deg); }
   }
 
-  select, input[type="number"] {
+  select, input[type="number"], input[type="text"], input[type="password"] {
     background: var(--gc-card);
     border: 1px solid var(--gc-border);
     border-radius: 6px;
-    padding: 3px 6px;
+    padding: 3px 7px;
     font-size: 11.5px;
     font-family: var(--gc-mono);
+    color: var(--gc-text);
   }
   input[type="number"] { width: 56px; text-align: right; }
 
@@ -101,7 +102,7 @@
   .app { display: flex; flex-direction: column; gap: 10px; max-width: 1220px; margin: 0 auto; }
 
   /* Header */
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 2px 2px 4px; }
   .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .brand img { width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; }
   .brand h1 { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
@@ -167,6 +168,29 @@
   }
 
   /* Quota Cards */
+  .quota-actions { display: inline-flex; align-items: center; gap: 8px; }
+  .btn-reset-credit {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    color: #fff; background: linear-gradient(135deg, #f59e0b, #ea580c);
+    border: 1px solid #d97706; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.30);
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  }
+  .btn-reset-credit:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.40);
+    filter: brightness(1.06);
+  }
+  .btn-reset-credit:active:not(:disabled) { transform: translateY(0); }
+  .btn-reset-credit:disabled { opacity: .65; cursor: wait; }
+  .btn-reset-credit[hidden] { display: none; }
+  .reset-cnt-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.24); font-size: 11px; font-weight: 700;
+    font-family: var(--gc-mono); line-height: 1;
+  }
   .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .q-box {
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
@@ -213,13 +237,16 @@
   .warn-badge[hidden] { display: none; }
 
   /* Usage Stats & Controls */
-  .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 560px) { .stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .stat-box {
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
     padding: 6px 9px; display: flex; flex-direction: column; gap: 2px;
     transition: border-color .18s ease, transform .18s var(--gc-ease);
   }
   .stat-box:hover { border-color: rgba(15, 118, 110, 0.35); transform: translateY(-1px); }
+  .stat-box-gemini { border-left: 2.5px solid #6366f1; }
+  .stat-box-codex { border-left: 2.5px solid var(--gc-ok); }
   .stat-k { font-size: 11px; color: var(--gc-muted); }
   .stat-v { font-size: 13.5px; font-weight: 700; font-family: var(--gc-mono); color: var(--gc-text); }
 
@@ -599,6 +626,79 @@
   }
   .toast.show { opacity: 1; transform: translateY(0) scale(1); }
 
+  /* Top-level View Tabs & Calendar Stats */
+  .nav-tabs {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 3px; border-radius: 9px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+  }
+  .nav-tab {
+    border: none; background: transparent; color: var(--gc-muted);
+    padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .nav-tab:hover { color: var(--gc-text); }
+  .nav-tab.is-active {
+    background: var(--gc-bg); color: var(--gc-text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+  .app.view-stats > section.card,
+  .app.view-stats > #error,
+  .app.view-stats > main { display: none !important; }
+  .app:not(.view-stats) > #viewStats { display: none !important; }
+
+  .stats-view { display: flex; flex-direction: column; gap: 10px; }
+  .stats-toolbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .stats-filter {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+    border-radius: 8px; background: var(--gc-surface); border: 1px solid var(--gc-border);
+  }
+  .stats-filter button {
+    border: 0; background: transparent; color: var(--gc-muted);
+    padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+  }
+  .stats-filter button.is-active {
+    background: var(--gc-card); color: var(--gc-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .stats-badge {
+    display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.01em;
+  }
+  .stats-badge-codex { background: var(--gc-ok-soft); color: var(--gc-ok); }
+  .stats-badge-gemini { background: rgba(99, 102, 241, 0.14); color: #6366f1; }
+  .period-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 640px) { .period-grid { grid-template-columns: 1fr; } }
+  .period-card {
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    border-radius: 9px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .period-card-codex { border-top: 2px solid var(--gc-ok); }
+  .period-card-gemini { border-top: 2px solid #6366f1; }
+  .period-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .period-title { font-size: 12.5px; font-weight: 700; color: var(--gc-text); }
+  .period-range { font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); }
+  .period-total { font-size: 20px; font-weight: 700; font-family: var(--gc-mono); color: var(--gc-text); line-height: 1.2; }
+  .period-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--gc-muted); font-family: var(--gc-mono); }
+  .daily-block-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--gc-border);
+    font-size: 11.5px; font-weight: 600; color: var(--gc-text);
+  }
+  .daily-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .daily-row {
+    display: grid; grid-template-columns: 88px 62px 1fr 78px; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 7px; background: var(--gc-surface);
+    border: 1px solid var(--gc-border); font-size: 11.5px; font-family: var(--gc-mono);
+  }
+  .daily-bar-wrap { height: 6px; border-radius: 99px; background: rgba(128, 138, 154, 0.22); overflow: hidden; }
+  .daily-bar-fill { height: 100%; border-radius: 99px; background: var(--gc-ok); }
+  .daily-bar-fill-gemini { background: #6366f1; }
+  .daily-empty { font-size: 12px; color: var(--gc-muted); text-align: center; padding: 14px 0; }
+  .stats-section[hidden] { display: none !important; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .001ms !important;
@@ -616,6 +716,10 @@
       <h1>AGY Codex</h1>
       <span id="livePill" class="pill st-idle"><span class="dot"></span><span id="liveText">空闲</span></span>
     </div>
+    <nav class="nav-tabs" aria-label="主视图切换">
+      <button type="button" class="nav-tab is-active" data-view="monitor">监控</button>
+      <button type="button" class="nav-tab" data-view="stats">统计</button>
+    </nav>
     <div class="top-right">
       <span id="stamp" class="sync-time">--:--:--</span>
       <button id="refreshAll" class="btn-ghost" title="刷新任务列表（不拉取额度）">
@@ -625,6 +729,59 @@
     </div>
   </header>
 
+  <div id="viewStats" class="stats-view">
+    <div class="card">
+      <div class="stats-toolbar">
+        <span class="card-title">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5h11"/><path d="M4.5 11V7.5"/><path d="M8 11V4"/><path d="M11.5 11V6"/></svg>
+          双通道周期统计 <span id="calStatsSub" class="sub">按自然日 / 自然周 / 自然月独立聚合</span>
+        </span>
+        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="stats-filter" role="tablist" aria-label="统计通道筛选">
+            <button type="button" class="is-active" data-stats-scope="all">双份总览</button>
+            <button type="button" data-stats-scope="codex">Codex</button>
+            <button type="button" data-stats-scope="gemini">Gemini Key</button>
+          </div>
+          <button id="refreshCalStats" class="btn-ghost btn-xs">刷新统计</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="statsCodexSection" class="card stats-section">
+      <div class="card-head">
+        <span class="card-title">
+          <span class="stats-badge stats-badge-codex">Codex / GPT</span>
+          <span>Codex 周期 Token 统计</span>
+          <span class="sub">来源：本机 Codex 会话记录</span>
+        </span>
+        <span id="codexDailyCountSub" class="sub">0 天有记录</span>
+      </div>
+      <div id="codexPeriodGrid" class="period-grid"></div>
+      <div class="daily-block-head">
+        <span>本月每日明细（Codex）</span>
+        <span id="codexMonthSumSub" class="sub"></span>
+      </div>
+      <div id="codexDailyList" class="daily-list"></div>
+    </div>
+
+    <div id="statsGeminiSection" class="card stats-section">
+      <div class="card-head">
+        <span class="card-title">
+          <span class="stats-badge stats-badge-gemini">Gemini API Key</span>
+          <span>Gemini Key 周期 Token 统计</span>
+          <span class="sub">来源：gemini_ask 调用记录</span>
+        </span>
+        <span id="geminiDailyCountSub" class="sub">0 天有记录</span>
+      </div>
+      <div id="geminiPeriodGrid" class="period-grid"></div>
+      <div class="daily-block-head">
+        <span>本月每日明细（Gemini Key）</span>
+        <span id="geminiMonthSumSub" class="sub"></span>
+      </div>
+      <div id="geminiDailyList" class="daily-list"></div>
+    </div>
+  </div>
+
   <section class="card">
     <div class="card-head">
       <span class="card-title">
@@ -632,10 +789,17 @@
         Codex 订阅额度 <span id="source" class="sub">读取缓存…</span>
         <span id="warnBadge" class="warn-badge" hidden>低额度预警</span>
       </span>
-      <button id="refreshQuota" title="手动向 Codex 拉取一次最新额度">
-        <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
-        <span class="btn-label">立即拉取</span>
-      </button>
+      <div class="quota-actions">
+        <button id="resetQuotaBtn" class="btn-reset-credit" hidden title="消耗 1 张额度重置券，将额度恢复至 100%">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.8L3.5 9h4.3l-.8 5.2L12.5 7H8.2L9 1.8z"/></svg>
+          <span class="btn-label">使用重置券</span>
+          <span id="resetQuotaCnt" class="reset-cnt-badge">1</span>
+        </button>
+        <button id="refreshQuota" title="手动向 Codex 拉取一次最新额度">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
+          <span class="btn-label">立即拉取</span>
+        </button>
+      </div>
     </div>
     <div class="quota-grid">
       <div id="q5Box" class="q-box">
@@ -667,9 +831,10 @@
       </button>
     </div>
     <div class="stats-row">
-      <div class="stat-box"><span class="stat-k">今日任务</span><span id="stTodayJobs" class="stat-v">0</span></div>
-      <div class="stat-box"><span class="stat-k">今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
-      <div class="stat-box"><span class="stat-k">累计任务</span><span id="stTotalJobs" class="stat-v">0</span></div>
+      <div class="stat-box stat-box-codex"><span class="stat-k">Codex 今日 / 累计任务</span><span id="stTodayJobs" class="stat-v">0 / 0</span></div>
+      <div class="stat-box stat-box-codex"><span class="stat-k">Codex 今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
+      <div class="stat-box stat-box-gemini"><span class="stat-k">Gemini Key 今日 / 累计调用</span><span id="stGemCalls" class="stat-v">0 / 0</span></div>
+      <div class="stat-box stat-box-gemini"><span class="stat-k">Gemini Key 今日 Token (入/出)</span><span id="stGemTok" class="stat-v">0 / 0</span></div>
     </div>
     <div id="ctrlWrap" class="ctrl-collapse">
       <div class="ctrl-inner">
@@ -719,11 +884,29 @@
             <input id="cfgEnforceRead" type="checkbox" />
             批量读码自动转派 gpt_ask
           </label>
+          <label class="ctrl-check">
+            <input id="cfgEnforceCmd" type="checkbox" />
+            命令搜码/跑测自动转派 GPT
+          </label>
           <div class="ctrl-item">
             <label for="cfgMaxReads">单轮直读上限</label>
             <input id="cfgMaxReads" type="number" min="0" max="10" step="1" title="单轮允许 Gemini 直接 read_file 的源码文件数上限" />
           </div>
           <button id="saveCfg" class="btn-primary">保存策略</button>
+          <div style="flex-basis:100%;height:1px;background:var(--gc-border);margin:4px 0;"></div>
+          <div class="ctrl-item">
+            <label for="cfgGeminiKey">Gemini Key <span id="geminiKeyStatus" class="sub">未配置</span></label>
+            <input id="cfgGeminiKey" type="password" placeholder="AIza... (留空保持不变)" style="width:170px;" />
+          </div>
+          <div class="ctrl-item">
+            <label for="cfgGeminiModel">默认模型</label>
+            <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" style="width:140px;" />
+          </div>
+          <div class="ctrl-item">
+            <label for="cfgGeminiBase">Base URL</label>
+            <input id="cfgGeminiBase" type="text" placeholder="默认官方接口(可选)" style="width:160px;" />
+          </div>
+          <button id="saveGeminiCfg" class="btn-ghost">保存 Gemini Key</button>
         </div>
       </div>
     </div>
@@ -852,10 +1035,18 @@
   const openStepKeys = new Set();
   let usageCfg = {
     quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0,
-    auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true, max_direct_reads: 2,
+    auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true,
+    enforce_codex_cmd: true, max_direct_reads: 1,
     default_model: 'gpt-6-astra', default_effort: 'low',
   };
   let availableModels = ['gpt-6-astra'];
+  let statsScope = 'all';
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
 
   function toast(msg) {
     const el = $('toast');
@@ -1339,7 +1530,13 @@
   }
 
   async function api(path, options) {
-    const res = await request('/api/' + path, options);
+    let opts = options;
+    if (opts && opts.body !== undefined) {
+      const headers = new Headers(opts.headers || {});
+      if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+      opts = { ...opts, headers };
+    }
+    const res = await request('/api/' + path, opts);
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || res.statusText || '请求失败');
     return data;
@@ -1406,6 +1603,13 @@
       renderQuotaWindow(w7, 'q7Val', 'q7Bar', 'q7Meta');
       updateQuotaCountdown();
       updateWarnBadge();
+      const resetBtn = $('resetQuotaBtn');
+      const resetCnt = Number(q.reset_credits_available || 0);
+      if (resetBtn) {
+        resetBtn.hidden = !(resetCnt > 0);
+        const cntEl = $('resetQuotaCnt');
+        if (cntEl) cntEl.textContent = String(resetCnt);
+      }
       if (force) {
         pulseQuotaSuccess();
         toast('额度已刷新');
@@ -1456,13 +1660,15 @@
     $('cfgDowngrade').checked = Boolean(cfg.auto_downgrade_effort);
     $('cfgEnforce').checked = cfg.enforce_codex_edit !== false;
     $('cfgEnforceRead').checked = cfg.enforce_codex_read !== false;
-    $('cfgMaxReads').value = String(cfg.max_direct_reads ?? 2);
+    if ($('cfgEnforceCmd')) $('cfgEnforceCmd').checked = cfg.enforce_codex_cmd !== false;
+    $('cfgMaxReads').value = String(cfg.max_direct_reads ?? 1);
     const modelTxt = `${cfg.default_model || 'gpt-6-astra'} (${cfg.default_effort || 'low'}+)`;
     const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
     const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
     const routeTxt = cfg.enforce_codex_edit !== false ? ' · 自动改码GPT' : ' · 手动改码';
-    const readTxt = cfg.enforce_codex_read !== false ? ` · 直读>${cfg.max_direct_reads ?? 2}转GPT` : '';
-    setText('guardSummary', `${modelTxt} · 预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}${readTxt}`);
+    const readTxt = cfg.enforce_codex_read !== false ? ` · 直读>${cfg.max_direct_reads ?? 1}转GPT` : '';
+    const cmdTxt = cfg.enforce_codex_cmd !== false ? ' · 命令转GPT' : '';
+    setText('guardSummary', `${modelTxt} · 预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}${readTxt}${cmdTxt}`);
     updateWarnBadge();
   }
 
@@ -1483,9 +1689,12 @@
   async function loadStats() {
     try {
       const st = await api('stats');
-      setText('stTodayJobs', String(st.today_jobs || 0));
-      setText('stTodayTok', `${fmtNum(st.today_input_tokens)} / ${fmtNum(st.today_output_tokens)}`);
-      setText('stTotalJobs', String(st.total_jobs || 0));
+      const cx = st.codex || st;
+      const gm = st.gemini || { today_calls: 0, total_calls: 0, today_input_tokens: 0, today_output_tokens: 0 };
+      setText('stTodayJobs', `${cx.today_jobs || 0} / ${cx.total_jobs || 0}`);
+      setText('stTodayTok', `${fmtNum(cx.today_input_tokens)} / ${fmtNum(cx.today_output_tokens)}`);
+      setText('stGemCalls', `${gm.today_calls || 0} / ${gm.total_calls || 0}`);
+      setText('stGemTok', `${fmtNum(gm.today_input_tokens)} / ${fmtNum(gm.today_output_tokens)}`);
     } catch {}
   }
 
@@ -1825,6 +2034,7 @@
           auto_downgrade_effort: $('cfgDowngrade').checked,
           enforce_codex_edit: $('cfgEnforce').checked,
           enforce_codex_read: $('cfgEnforceRead').checked,
+          enforce_codex_cmd: $('cfgEnforceCmd') ? $('cfgEnforceCmd').checked : true,
           max_direct_reads: Number($('cfgMaxReads').value),
         }),
       });
@@ -1839,7 +2049,175 @@
   };
 
   $('refreshQuota').onclick = () => loadQuota(true);
-  $('refreshAll').onclick = () => { refreshJobs(true); loadQuota(false); };
+  if ($('resetQuotaBtn')) {
+    $('resetQuotaBtn').onclick = async () => {
+      const cnt = Number(quotaState?.reset_credits_available || 0);
+      if (!confirm(`确认消耗 1 张额度重置券（当前可用 ${cnt} 张）以重置 Codex 额度窗口吗？`)) return;
+      const btn = $('resetQuotaBtn');
+      const lbl = btn.querySelector('.btn-label');
+      btn.disabled = true;
+      if (lbl) lbl.textContent = '重置中…';
+      try {
+        const res = await api('reset-quota', { method: 'POST', body: JSON.stringify({}) });
+        toast(res.message || res.error || (res.ok ? '额度已重置' : '重置失败'));
+        await loadQuota(true);
+      } catch (e) {
+        toast('重置失败: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        if (lbl) lbl.textContent = '使用重置券';
+      }
+    };
+  }
+  $('refreshAll').onclick = () => { refreshJobs(true); loadQuota(false); if (document.querySelector('.app')?.classList.contains('view-stats')) loadCalendarStats(); };
+
+  function fmtTokShort(n) {
+    const v = Number(n || 0);
+    if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+    if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k';
+    return String(v);
+  }
+
+  function applyStatsScope(scope) {
+    statsScope = scope;
+    document.querySelectorAll('.stats-filter button').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.statsScope === scope);
+    });
+    const cxSec = $('statsCodexSection');
+    const gmSec = $('statsGeminiSection');
+    if (cxSec) cxSec.hidden = scope === 'gemini';
+    if (gmSec) gmSec.hidden = scope === 'codex';
+  }
+
+  function renderStatsChannel(section, opts) {
+    const grid = $(opts.gridId);
+    const dailyEl = $(opts.dailyId);
+    if (!grid || !dailyEl) return;
+    const cards = [section?.day, section?.week, section?.month].filter(Boolean);
+    grid.innerHTML = cards.map((c) => `
+      <div class="period-card ${opts.cardCls}">
+        <div class="period-head">
+          <span class="period-title">${esc(c.label)}</span>
+          <span class="period-range">${esc(c.range)}</span>
+        </div>
+        <div class="period-total" title="总 Token: ${Number(c.total_tokens || 0).toLocaleString()}">${fmtTokShort(c.total_tokens)}</div>
+        <div class="period-meta">
+          <span>入 ${fmtTokShort(c.input_tokens)}</span>
+          <span>出 ${fmtTokShort(c.output_tokens)}</span>
+          <span>缓存 ${fmtTokShort(c.cached_input_tokens)}</span>
+          <span>${esc(opts.unit)} ${Number(c.sessions || 0)}</span>
+        </div>
+      </div>
+    `).join('');
+
+    const daily = Array.isArray(section?.daily) ? section.daily : [];
+    setText(opts.countId, `${daily.length} 天有记录`);
+    setText(opts.sumId, section?.month ? `当月累计 ${fmtTokShort(section.month.total_tokens)} (${Number(section.month.sessions || 0)} ${opts.unit})` : '');
+    if (!daily.length) {
+      dailyEl.innerHTML = `<div class="daily-empty">${esc(opts.emptyText)}</div>`;
+      return;
+    }
+    const maxTot = Math.max(1, ...daily.map((d) => Number(d.total_tokens || 0)));
+    dailyEl.innerHTML = daily.map((d) => {
+      const pct = Math.max(4, Math.round((Number(d.total_tokens || 0) / maxTot) * 100));
+      return `
+        <div class="daily-row" title="输入 ${Number(d.input_tokens || 0).toLocaleString()} / 输出 ${Number(d.output_tokens || 0).toLocaleString()} / 缓存 ${Number(d.cached_input_tokens || 0).toLocaleString()}">
+          <span>${esc(d.label)}</span>
+          <span style="color:var(--gc-muted)">${Number(d.sessions || 0)} ${esc(opts.unit)}</span>
+          <div class="daily-bar-wrap"><div class="daily-bar-fill ${opts.barCls}" style="width:${pct}%"></div></div>
+          <span style="text-align:right;font-weight:600">${fmtTokShort(d.total_tokens)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function loadCalendarStats() {
+    const cxGrid = $('codexPeriodGrid');
+    const gmGrid = $('geminiPeriodGrid');
+    if (!cxGrid || !gmGrid) return;
+    try {
+      const data = await api('stats/calendar');
+      const codexData = data.codex || { day: data.day, week: data.week, month: data.month, daily: data.daily || [] };
+      const geminiData = data.gemini || { day: null, week: null, month: null, daily: [] };
+
+      renderStatsChannel(codexData, {
+        gridId: 'codexPeriodGrid',
+        dailyId: 'codexDailyList',
+        countId: 'codexDailyCountSub',
+        sumId: 'codexMonthSumSub',
+        cardCls: 'period-card-codex',
+        barCls: '',
+        unit: '会话',
+        emptyText: '本月暂无 Codex Token 记录',
+      });
+      renderStatsChannel(geminiData, {
+        gridId: 'geminiPeriodGrid',
+        dailyId: 'geminiDailyList',
+        countId: 'geminiDailyCountSub',
+        sumId: 'geminiMonthSumSub',
+        cardCls: 'period-card-gemini',
+        barCls: 'daily-bar-fill-gemini',
+        unit: '调用',
+        emptyText: '本月暂无 Gemini API Key 调用记录（调用 gemini_ask 后自动累计）',
+      });
+      if (data.generated_at) {
+        const dt = new Date(data.generated_at * 1000);
+        setText('calStatsSub', `自然日 / 自然周 / 自然月 · 更新于 ${dt.toTimeString().slice(0, 8)}`);
+      }
+    } catch (e) {
+      const msg = `<div class="daily-empty">加载统计失败: ${esc(e.message)}</div>`;
+      cxGrid.innerHTML = msg;
+      gmGrid.innerHTML = msg;
+    }
+  }
+
+  document.querySelectorAll('.stats-filter button').forEach((btn) => {
+    btn.onclick = () => applyStatsScope(btn.dataset.statsScope || 'all');
+  });
+
+  document.querySelectorAll('.nav-tab').forEach((tab) => {
+    tab.onclick = () => {
+      const view = tab.dataset.view;
+      document.querySelectorAll('.nav-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+      document.querySelector('.app')?.classList.toggle('view-stats', view === 'stats');
+      if (view === 'stats') loadCalendarStats();
+    };
+  });
+  if ($('refreshCalStats')) $('refreshCalStats').onclick = () => loadCalendarStats();
+
+  async function loadGeminiConfig() {
+    try {
+      const g = await api('gemini-config');
+      const st = $('geminiKeyStatus');
+      if (st) {
+        st.textContent = g.has_key ? `已配置 (${g.source === 'local' ? '本地' : '环境变量'} ${g.key_masked})` : '未配置';
+      }
+      if ($('cfgGeminiModel')) $('cfgGeminiModel').value = g.model || 'gemini-2.5-flash';
+      if ($('cfgGeminiBase')) $('cfgGeminiBase').value = g.base_url || '';
+    } catch {
+      // ignore
+    }
+  }
+  if ($('saveGeminiCfg')) {
+    $('saveGeminiCfg').onclick = async () => {
+      try {
+        const res = await api('gemini-config', {
+          method: 'POST',
+          body: JSON.stringify({
+            api_key: $('cfgGeminiKey')?.value || '',
+            model: $('cfgGeminiModel')?.value || 'gemini-2.5-flash',
+            base_url: $('cfgGeminiBase')?.value || '',
+          }),
+        });
+        if ($('cfgGeminiKey')) $('cfgGeminiKey').value = '';
+        toast(res.has_key ? 'Gemini API Key 已保存' : '配置已更新（未设置 Key）');
+        await loadGeminiConfig();
+      } catch (e) {
+        toast('保存失败: ' + e.message);
+      }
+    };
+  }
+  loadGeminiConfig();
   $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');
   $('copyOutput').onclick = () => copyText(lastOutputText, '完整输出');
 

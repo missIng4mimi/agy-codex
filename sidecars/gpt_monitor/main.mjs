@@ -1,8 +1,9 @@
 import { SidecarApp, Response } from 'sidecar_sdk';
 import { execFile } from 'node:child_process';
+import * as fs from 'node:fs/promises';
 import { readFile, readdir, lstat, writeFile, rename, mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import os, { homedir } from 'node:os';
+import path, { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -32,7 +33,8 @@ const DEFAULT_CONFIG = {
   auto_downgrade_effort: false,
   enforce_codex_edit: true,
   enforce_codex_read: true,
-  max_direct_reads: 2,
+  enforce_codex_cmd: true,
+  max_direct_reads: 1,
   default_model: DEFAULT_MODEL,
   default_effort: DEFAULT_EFFORT,
 };
@@ -67,7 +69,8 @@ function normalizeConfig(raw) {
     auto_downgrade_effort: Boolean(s.auto_downgrade_effort),
     enforce_codex_edit: s.enforce_codex_edit === undefined ? true : Boolean(s.enforce_codex_edit),
     enforce_codex_read: s.enforce_codex_read === undefined ? true : Boolean(s.enforce_codex_read),
-    max_direct_reads: clampInt(s.max_direct_reads, 2, 0, 10),
+    enforce_codex_cmd: s.enforce_codex_cmd === undefined ? true : Boolean(s.enforce_codex_cmd),
+    max_direct_reads: clampInt(s.max_direct_reads, 1, 0, 10),
     default_model: normalizeModel(s.default_model),
     default_effort: normalizeEffort(s.default_effort),
   };
@@ -286,6 +289,19 @@ app.api('/api/models', async () => {
   return { models: models.length ? models : FALLBACK_MODELS };
 }, 'GET');
 
+app.api('/api/reset-quota', async (body) => {
+  const args = ['--reset-quota', '--json'];
+  if (body && body.credit_id) {
+    args.push('--credit-id', String(body.credit_id));
+  }
+  const res = await python('gpt_worker.py', ...args);
+  if (res && res.ok) {
+    await probeAndCacheQuota();
+    scheduleNextPoll();
+  }
+  return res || { ok: false, error: '重置请求无响应' };
+}, 'POST');
+
 app.api('/api/settings', async () => {
   return await loadUsageConfig();
 }, 'GET');
@@ -303,19 +319,174 @@ app.api('/api/settings', async (body) => {
   return cfg;
 }, 'POST');
 
+const GEMINI_CONFIG_PATH = join(DATA_DIR, 'gemini_config.json');
+
+function maskSecret(s) {
+  if (!s) return '';
+  if (s.length <= 8) return '***';
+  return s.slice(0, 4) + '••••' + s.slice(-4);
+}
+
+app.api('/api/gemini-config', async () => {
+  const saved = (await readJsonFile(GEMINI_CONFIG_PATH)) || {};
+  const fileKey = String(saved.api_key || '').trim();
+  const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  const activeKey = fileKey || envKey;
+  return {
+    has_key: Boolean(activeKey),
+    key_masked: maskSecret(activeKey),
+    source: fileKey ? 'local' : (envKey ? 'env' : 'none'),
+    model: String(saved.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash',
+    base_url: String(saved.base_url || '').trim(),
+  };
+}, 'GET');
+
+app.api('/api/gemini-config', async (body) => {
+  const prev = (await readJsonFile(GEMINI_CONFIG_PATH)) || {};
+  const next = {
+    api_key: body?.clear_key ? '' : (String(body?.api_key || '').trim() || String(prev.api_key || '').trim()),
+    model: String(body?.model || prev.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash',
+    base_url: String(body?.base_url ?? prev.base_url ?? '').trim(),
+  };
+  await atomicJsonWrite(GEMINI_CONFIG_PATH, next);
+  const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  const activeKey = next.api_key || envKey;
+  return {
+    ok: true,
+    has_key: Boolean(activeKey),
+    key_masked: maskSecret(activeKey),
+    source: next.api_key ? 'local' : (envKey ? 'env' : 'none'),
+    model: next.model,
+    base_url: next.base_url,
+  };
+}, 'POST');
+
+const CODEX_SESSIONS_DIR = path.join(os.homedir(), '.codex', 'sessions');
+const GEMINI_USAGE_PATH = path.join(DATA_DIR, 'gemini_usage.jsonl');
+
+function parseCodexTokenLine(line) {
+  if (!line) return null;
+  if (!line.includes('"token_count"') && !line.includes('"token_usage_record"')) return null;
+  try {
+    const ev = JSON.parse(line);
+    const tot = ev?.payload?.info?.total_token_usage || ev?.payload?.thread_token_usage;
+    if (tot && (Number(tot.input_tokens || 0) > 0 || Number(tot.output_tokens || 0) > 0)) {
+      const inTok = Number(tot.input_tokens || 0);
+      const outTok = Number(tot.output_tokens || 0);
+      return {
+        input_tokens: inTok,
+        cached_input_tokens: Number(tot.cached_input_tokens || 0),
+        output_tokens: outTok,
+        reasoning_output_tokens: Number(tot.reasoning_output_tokens || 0),
+        total_tokens: Number(tot.total_tokens || (inTok + outTok)),
+      };
+    }
+  } catch {
+    // ignore malformed line
+  }
+  return null;
+}
+
+async function readSessionFileUsage(filePath) {
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    const lines = raw.split(/\r?\n/);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const parsed = parseCodexTokenLine(lines[i]);
+      if (parsed) return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function readThreadTokenUsage(threadId, createdAtSec) {
+  if (!threadId || !createdAtSec) return null;
+  const base = new Date(Number(createdAtSec) * 1000);
+  if (Number.isNaN(base.getTime())) return null;
+  // Check local date and adjacent UTC boundary day
+  for (const offsetDays of [0, -1, 1]) {
+    const d = new Date(base.getTime() + offsetDays * 86400000);
+    const yyyy = String(d.getFullYear());
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const dayDir = path.join(CODEX_SESSIONS_DIR, yyyy, mm, dd);
+    let files = [];
+    try {
+      files = await fs.readdir(dayDir);
+    } catch {
+      continue;
+    }
+    const match = files.find((f) => f.endsWith('.jsonl') && f.includes(threadId));
+    if (match) {
+      const u = await readSessionFileUsage(path.join(dayDir, match));
+      if (u) return u;
+    }
+  }
+  return null;
+}
+
+async function readGeminiUsageRecords() {
+  let raw = '';
+  try {
+    raw = await fs.readFile(GEMINI_USAGE_PATH, 'utf8');
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const rec = JSON.parse(trimmed);
+      if (!rec || typeof rec !== 'object') continue;
+      const ts = Number(rec.ts || 0);
+      const dateKey = typeof rec.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.date)
+        ? rec.date
+        : (ts > 0 ? fmtDateKey(new Date(ts * 1000)) : '');
+      if (!dateKey) continue;
+      const inTok = Number(rec.input_tokens || 0);
+      const outTok = Number(rec.output_tokens || 0);
+      out.push({
+        ts,
+        date: dateKey,
+        model: String(rec.model || ''),
+        input_tokens: inTok,
+        cached_input_tokens: Number(rec.cached_input_tokens || 0),
+        output_tokens: outTok,
+        reasoning_output_tokens: Number(rec.reasoning_output_tokens || 0),
+        total_tokens: Number(rec.total_tokens || (inTok + outTok)),
+      });
+    } catch {
+      // ignore malformed line
+    }
+  }
+  return out;
+}
+
 app.api('/api/stats', async () => {
   const states = await listAllStates(200);
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const daySec = startOfDay.getTime() / 1000;
+  const todayKey = fmtDateKey(startOfDay);
+
   let today_jobs = 0, running_jobs = 0;
   let today_input_tokens = 0, today_output_tokens = 0;
   let total_input_tokens = 0, total_output_tokens = 0;
   for (const s of states) {
     if (active(s)) running_jobs += 1;
     const u = s.usage && typeof s.usage === 'object' ? s.usage : {};
-    const inTok = Number(u.input_tokens || 0);
-    const outTok = Number(u.output_tokens || 0);
+    let inTok = Number(u.input_tokens || 0);
+    let outTok = Number(u.output_tokens || 0);
+    if (inTok === 0 && outTok === 0 && s.thread_id) {
+      const fallback = await readThreadTokenUsage(s.thread_id, s.created_at);
+      if (fallback) {
+        inTok = fallback.input_tokens;
+        outTok = fallback.output_tokens;
+      }
+    }
     total_input_tokens += inTok;
     total_output_tokens += outTok;
     if (Number(s.created_at || 0) >= daySec) {
@@ -324,6 +495,20 @@ app.api('/api/stats', async () => {
       today_output_tokens += outTok;
     }
   }
+
+  const gemRecords = await readGeminiUsageRecords();
+  let g_today_calls = 0, g_today_in = 0, g_today_out = 0;
+  let g_total_in = 0, g_total_out = 0;
+  for (const r of gemRecords) {
+    g_total_in += r.input_tokens;
+    g_total_out += r.output_tokens;
+    if (r.date === todayKey) {
+      g_today_calls += 1;
+      g_today_in += r.input_tokens;
+      g_today_out += r.output_tokens;
+    }
+  }
+
   return {
     today_jobs,
     total_jobs: states.length,
@@ -332,6 +517,140 @@ app.api('/api/stats', async () => {
     today_output_tokens,
     total_input_tokens,
     total_output_tokens,
+    codex: {
+      today_jobs,
+      total_jobs: states.length,
+      running_jobs,
+      today_input_tokens,
+      today_output_tokens,
+      total_input_tokens,
+      total_output_tokens,
+    },
+    gemini: {
+      today_calls: g_today_calls,
+      total_calls: gemRecords.length,
+      today_input_tokens: g_today_in,
+      today_output_tokens: g_today_out,
+      total_input_tokens: g_total_in,
+      total_output_tokens: g_total_out,
+    },
+  };
+}, 'GET');
+
+function fmtDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function emptyBucket(label, range) {
+  return {
+    label,
+    range,
+    sessions: 0,
+    input_tokens: 0,
+    cached_input_tokens: 0,
+    output_tokens: 0,
+    reasoning_output_tokens: 0,
+    total_tokens: 0,
+  };
+}
+
+function addUsage(bucket, u) {
+  bucket.sessions += 1;
+  bucket.input_tokens += Number(u.input_tokens || 0);
+  bucket.cached_input_tokens += Number(u.cached_input_tokens || 0);
+  bucket.output_tokens += Number(u.output_tokens || 0);
+  bucket.reasoning_output_tokens += Number(u.reasoning_output_tokens || 0);
+  bucket.total_tokens += Number(u.total_tokens || (Number(u.input_tokens || 0) + Number(u.output_tokens || 0)));
+}
+
+app.api('/api/stats/calendar', async () => {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dow = (todayStart.getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(todayStart.getDate() - dow);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const scanStart = weekStart < monthStart ? new Date(weekStart) : new Date(monthStart);
+  const todayKey = fmtDateKey(todayStart);
+  const weekStartKey = fmtDateKey(weekStart);
+  const monthStartKey = fmtDateKey(monthStart);
+
+  const weekRange = `${weekStartKey.slice(5)} ~ ${todayKey.slice(5)}`;
+  const monthRange = todayKey.slice(0, 7);
+
+  const cDay = emptyBucket('当日', todayKey);
+  const cWeek = emptyBucket('当周（自然周）', weekRange);
+  const cMonth = emptyBucket('当月（自然月）', monthRange);
+  const cDailyMap = new Map();
+
+  for (let cur = new Date(scanStart); cur <= todayStart; cur.setDate(cur.getDate() + 1)) {
+    const key = fmtDateKey(cur);
+    const [yyyy, mm, dd] = key.split('-');
+    const dayDir = path.join(CODEX_SESSIONS_DIR, yyyy, mm, dd);
+    let files = [];
+    try {
+      files = await fs.readdir(dayDir);
+    } catch {
+      continue;
+    }
+    const jsonlFiles = files.filter((f) => f.endsWith('.jsonl'));
+    if (!jsonlFiles.length) continue;
+
+    for (const f of jsonlFiles) {
+      const u = await readSessionFileUsage(path.join(dayDir, f));
+      if (!u) continue;
+      if (key === todayKey) addUsage(cDay, u);
+      if (key >= weekStartKey && key <= todayKey) addUsage(cWeek, u);
+      if (key >= monthStartKey && key <= todayKey) {
+        addUsage(cMonth, u);
+        if (!cDailyMap.has(key)) cDailyMap.set(key, emptyBucket(key, key));
+        addUsage(cDailyMap.get(key), u);
+      }
+    }
+  }
+
+  const gDay = emptyBucket('当日', todayKey);
+  const gWeek = emptyBucket('当周（自然周）', weekRange);
+  const gMonth = emptyBucket('当月（自然月）', monthRange);
+  const gDailyMap = new Map();
+  const gemRecords = await readGeminiUsageRecords();
+
+  for (const r of gemRecords) {
+    const key = r.date;
+    if (key === todayKey) addUsage(gDay, r);
+    if (key >= weekStartKey && key <= todayKey) addUsage(gWeek, r);
+    if (key >= monthStartKey && key <= todayKey) {
+      addUsage(gMonth, r);
+      if (!gDailyMap.has(key)) gDailyMap.set(key, emptyBucket(key, key));
+      addUsage(gDailyMap.get(key), r);
+    }
+  }
+
+  const codexDaily = Array.from(cDailyMap.values()).sort((a, b) => (a.label < b.label ? 1 : -1));
+  const geminiDaily = Array.from(gDailyMap.values()).sort((a, b) => (a.label < b.label ? 1 : -1));
+
+  return {
+    generated_at: Math.round(Date.now() / 1000),
+    day: cDay,
+    week: cWeek,
+    month: cMonth,
+    daily: codexDaily,
+    codex: {
+      day: cDay,
+      week: cWeek,
+      month: cMonth,
+      daily: codexDaily,
+    },
+    gemini: {
+      day: gDay,
+      week: gWeek,
+      month: gMonth,
+      daily: geminiDaily,
+    },
   };
 }, 'GET');
 

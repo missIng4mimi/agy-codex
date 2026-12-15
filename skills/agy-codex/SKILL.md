@@ -3,7 +3,7 @@ name: agy-codex
 description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码库调研、设计、开发、自测、审查、后台进度巡检、用量管控与中断恢复。适用于所有工程与 GPT/Codex 任务。
 ---
 
-# AGY Codex v3.3.0
+# AGY Codex v3.5.0
 
 ## Codex-First 高频主动派单（不要拘束）
 
@@ -19,18 +19,18 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码�
 | `gpt_ask(cwd, prompt)` | 只读调研、调用链分析、方案对比、故障定位 |
 | `gpt_edit(cwd, prompt)` | 完整模块实现、重构、补单测并自行跑通构建/测试（同仓并发设 `worktree=true`） |
 | `gpt_review(cwd)` | 独立只读审查（默认未提交变更，可指定 `base` / `commit` / `prompt`） |
-| `gpt_quota(force?)` | 查 5h/7d 剩余额度（默认读磁盘缓存，仅 `force=true` 时即时探测） |
+| `gpt_quota(force?)` | 查 5h/7d 剩余额度与重置券数量（默认读磁盘缓存，仅 `force=true` 时即时探测） |
+| `gpt_reset_quota(confirm?)` | 核销 1 张 Codex 额度重置券（Banked Reset），必须经用户确认并传 `confirm=true` |
+| `gemini_ask(prompt, files?, model?)` | 通过个人 Gemini API Key 直连调用，分流长文档/大文件分析并自动累计用量 |
 | `gpt_models()` | 检查本机 Codex CLI、登录态与可用模型 |
 
-## 三层代码级自动路由（v3.3.0 Hooks）
+## 精细派单与三层代码级自动路由（v3.5.0 Hooks）
 
-除保留本 `SKILL.md` 作为完整操作手册外，插件通过 [hooks.json](../../hooks.json) 在代码层自动触发并保持 90%+ 高频 GPT 调度：
-1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：每轮对话首次模型调用前运行，若当前工作区已有活跃 GPT 任务则提醒跟进；否则只要处于工程工作区且非纯确认短语（如“好的”），立即注入全链路 Codex 优先调度信号（并重置本轮直读计数）。
-2. **`PreToolUse`（`gpt_pretool_hook.py`）**：
-   - 拦截直接针对业务代码文件（`.py`/`.ts`/`.js`/`.go` 等）的 `edit_file`/`write_file`，引导转派 `gpt_edit`（仅放行 <=40 字单行拼写热修）；
-   - 当本轮直接 `read_file` 读取源码文件超出上限（默认 **2 个**）时自动拦截并引导改用 `gpt_ask` 一次性读仓调研；
-   - 自动放行 `.md`/`.txt`、`.gemini`/`.agents`/Artifact 目录，以及额度耗尽或在侧栏关闭开关时的兜底操作。
-3. **`Stop`（`gpt_stop_hook.py`）**：工作区仍有活跃后台任务且未设置 `schedule` 时拦截提前结束并提醒继续巡检。
+- **控制任务颗粒度**：每次派单聚焦单一明确目标，写清范围边界与验收标准；复杂大需求先拆成多个小而精的子任务，再并发（`wait_seconds=0`）或分阶段（`resume=thread_id`）推进。
+- 插件通过 [hooks.json](../../hooks.json) 在代码层自动触发：
+  1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：每轮首步自动注入强力 Codex 路由信号与精细派单提醒（有活跃任务时提示复用 `job_id`）。
+  2. **`PreToolUse`（`gpt_pretool_hook.py`）**：拦截源码直接改写（仅放行 <=20 字单行拼写热修）、超 1 个源码文件直读（转派 `gpt_ask`），以及通过 `run_command` 搜代码/跑测试/构建（转派 `gpt_ask`/`gpt_edit`）；自动放行文档、内部目录与额度耗尽兜底。
+  3. **`Stop`（`gpt_stop_hook.py`）**：工作区仍有活跃后台任务且未设置 `schedule` 时拦截提前结束并提醒继续巡检。
 
 ## 额度缓存与用量管控（v3.1.0+）
 
