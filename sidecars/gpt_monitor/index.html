@@ -237,8 +237,9 @@
   .warn-badge[hidden] { display: none; }
 
   /* Usage Stats & Controls */
-  .stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  @media (min-width: 560px) { .stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stats-row-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 560px) { .stats-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .stat-box {
     background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: 8px;
     padding: 6px 9px; display: flex; flex-direction: column; gap: 2px;
@@ -642,12 +643,51 @@
     background: var(--gc-bg); color: var(--gc-text);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   }
-  .app.view-stats > section.card,
-  .app.view-stats > #error,
-  .app.view-stats > main { display: none !important; }
-  .app:not(.view-stats) > #viewStats { display: none !important; }
+  .app:not([data-view="codex"]) > section.card,
+  .app:not([data-view="codex"]) > #error,
+  .app:not([data-view="codex"]) > main { display: none !important; }
+  .app:not([data-view="gemini"]) > #viewGemini { display: none !important; }
+  .app:not([data-view="stats"]) > #viewStats { display: none !important; }
 
-  .stats-view { display: flex; flex-direction: column; gap: 10px; }
+  .gemini-view, .stats-view { display: flex; flex-direction: column; gap: 10px; }
+  .gem-form {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 12px;
+    margin-top: 6px;
+  }
+  .gem-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .gem-field label { font-size: 11.5px; color: var(--gc-muted); font-weight: 500; }
+  .gem-field input, .gem-field select { width: 100%; padding: 5px 8px; font-size: 12px; }
+  .gem-actions {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--gc-border);
+  }
+  .gem-test-row { display: flex; gap: 8px; align-items: center; }
+  .gem-test-row input { flex: 1; min-width: 0; padding: 6px 9px; font-size: 12px; }
+  .gem-test-out {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+    background: var(--gc-surface); border: 1px solid var(--gc-border);
+    font-size: 12px; font-family: var(--gc-mono); white-space: pre-wrap; word-break: break-word;
+  }
+  .gem-test-out[hidden] { display: none; }
+  .gem-log-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+  .gem-log-row {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 7px 9px; border-radius: 8px; background: var(--gc-surface);
+    border: 1px solid var(--gc-border); font-size: 11.5px;
+  }
+  .gem-log-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .gem-log-meta { display: inline-flex; align-items: center; gap: 6px; font-family: var(--gc-mono); color: var(--gc-muted); font-size: 11px; }
+  .gem-log-preview { color: var(--gc-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gem-status-ok { color: var(--gc-ok); font-weight: 600; }
+  .gem-status-err { color: var(--gc-danger); font-weight: 600; }
+  .split-bar-wrap { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .split-bar-track {
+    height: 8px; border-radius: 99px; background: rgba(128, 138, 154, 0.22);
+    overflow: hidden; display: flex;
+  }
+  .split-bar-codex { height: 100%; background: var(--gc-ok); transition: width .35s ease; }
+  .split-bar-gemini { height: 100%; background: #6366f1; transition: width .35s ease; }
+  .split-bar-legend { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 11px; font-family: var(--gc-mono); color: var(--gc-muted); }
   .stats-toolbar {
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
   }
@@ -709,7 +749,7 @@
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" data-view="codex">
   <header class="topbar">
     <div class="brand">
       <img src="/logo.svg" alt="AGY Codex" />
@@ -717,17 +757,99 @@
       <span id="livePill" class="pill st-idle"><span class="dot"></span><span id="liveText">空闲</span></span>
     </div>
     <nav class="nav-tabs" aria-label="主视图切换">
-      <button type="button" class="nav-tab is-active" data-view="monitor">监控</button>
+      <button type="button" class="nav-tab is-active" data-view="codex">Codex</button>
+      <button type="button" class="nav-tab" data-view="gemini">Gemini</button>
       <button type="button" class="nav-tab" data-view="stats">统计</button>
     </nav>
     <div class="top-right">
       <span id="stamp" class="sync-time">--:--:--</span>
-      <button id="refreshAll" class="btn-ghost" title="刷新任务列表（不拉取额度）">
+      <button id="refreshAll" class="btn-ghost" title="刷新当前页面数据">
         <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
         <span class="btn-label">刷新</span>
       </button>
     </div>
   </header>
+
+  <div id="viewGemini" class="gemini-view">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">
+          <span class="stats-badge stats-badge-gemini">Gemini API Key</span>
+          <span>Gemini 接口配置</span>
+          <span id="geminiKeyStatus" class="sub">读取配置…</span>
+        </span>
+        <div class="quota-actions">
+          <button id="fetchGeminiModels" class="btn-ghost btn-xs" title="从接口拉取当前 Key 可用的模型列表">拉取模型</button>
+          <button id="testGeminiConn" class="btn-primary btn-xs" title="发送轻量请求验证当前 Key 连通性">测试连通</button>
+        </div>
+      </div>
+      <div class="gem-form">
+        <div class="gem-field">
+          <label for="cfgGeminiKey">Gemini API Key（留空保持已保存的 Key）</label>
+          <input id="cfgGeminiKey" type="password" placeholder="AQ.... 或 AIza..." autocomplete="off" />
+        </div>
+        <div class="gem-field">
+          <label for="cfgGeminiModel">默认模型</label>
+          <select id="cfgGeminiModel">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          </select>
+        </div>
+        <div class="gem-field">
+          <label for="cfgGeminiMode">接入模式</label>
+          <select id="cfgGeminiMode">
+            <option value="ai_studio">Google AI Studio (generativelanguage)</option>
+            <option value="vertex_express">Vertex AI Express (aiplatform)</option>
+          </select>
+        </div>
+        <div class="gem-field">
+          <label for="cfgGeminiTimeout">请求超时（秒）</label>
+          <input id="cfgGeminiTimeout" type="number" min="15" max="600" step="15" value="120" style="width:100%;text-align:left;" />
+        </div>
+        <div class="gem-field" style="grid-column: 1 / -1;">
+          <label for="cfgGeminiBase">自定义 Base URL（可选，留空使用官方默认地址）</label>
+          <input id="cfgGeminiBase" type="text" placeholder="例如 https://generativelanguage.googleapis.com/v1beta" />
+        </div>
+      </div>
+      <div class="gem-actions">
+        <span class="sub">Key 仅保存在本机隔离数据目录，绝不进入插件 Git 仓库</span>
+        <div style="display:inline-flex;gap:6px;">
+          <button id="clearGeminiKey" class="btn-danger btn-xs" title="清除本地保存的 Gemini Key">清空 Key</button>
+          <button id="saveGeminiCfg" class="btn-primary">保存 Gemini 配置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13V9M8 13V5M13 13V3"/></svg>
+          Gemini Key 用量查询 <span id="gemUsageSub" class="sub">按本机调用实时统计</span>
+        </span>
+        <button id="refreshGemUsage" class="btn-ghost btn-xs">刷新用量</button>
+      </div>
+      <div class="stats-row-4">
+        <div class="stat-box stat-box-gemini"><span class="stat-k">今日调用</span><span id="gemTodayCalls" class="stat-v">0</span></div>
+        <div class="stat-box stat-box-gemini"><span class="stat-k">今日 Token (入/出)</span><span id="gemTodayTok" class="stat-v">0 / 0</span></div>
+        <div class="stat-box stat-box-gemini"><span class="stat-k">当月总 Token</span><span id="gemMonthTok" class="stat-v">0</span></div>
+        <div class="stat-box stat-box-gemini"><span class="stat-k">累计成功 / 失败</span><span id="gemOkFail" class="stat-v">0 / 0</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">
+          <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2v-2h-2z"/></svg>
+          快捷测试台 & 最近调用记录 <span id="gemLogCount" class="sub">0 条</span>
+        </span>
+      </div>
+      <div class="gem-test-row">
+        <input id="gemTestPrompt" type="text" placeholder="输入一句话测试当前 Gemini Key 与模型，例如：用一句话介绍你自己" />
+        <button id="runGemTestPrompt" class="btn-primary">发送测试</button>
+      </div>
+      <div id="gemTestOut" class="gem-test-out" hidden></div>
+      <div id="gemLogList" class="gem-log-list"></div>
+    </div>
+  </div>
 
   <div id="viewStats" class="stats-view">
     <div class="card">
@@ -743,6 +865,16 @@
             <button type="button" data-stats-scope="gemini">Gemini Key</button>
           </div>
           <button id="refreshCalStats" class="btn-ghost btn-xs">刷新统计</button>
+        </div>
+      </div>
+      <div class="split-bar-wrap">
+        <div class="split-bar-track">
+          <div id="splitCodexBar" class="split-bar-codex" style="width:50%"></div>
+          <div id="splitGeminiBar" class="split-bar-gemini" style="width:50%"></div>
+        </div>
+        <div class="split-bar-legend">
+          <span id="splitCodexTxt">当月 Codex：—</span>
+          <span id="splitGeminiTxt">当月 Gemini Key：—</span>
         </div>
       </div>
     </div>
@@ -831,10 +963,9 @@
       </button>
     </div>
     <div class="stats-row">
-      <div class="stat-box stat-box-codex"><span class="stat-k">Codex 今日 / 累计任务</span><span id="stTodayJobs" class="stat-v">0 / 0</span></div>
-      <div class="stat-box stat-box-codex"><span class="stat-k">Codex 今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
-      <div class="stat-box stat-box-gemini"><span class="stat-k">Gemini Key 今日 / 累计调用</span><span id="stGemCalls" class="stat-v">0 / 0</span></div>
-      <div class="stat-box stat-box-gemini"><span class="stat-k">Gemini Key 今日 Token (入/出)</span><span id="stGemTok" class="stat-v">0 / 0</span></div>
+      <div class="stat-box stat-box-codex"><span class="stat-k">今日任务</span><span id="stTodayJobs" class="stat-v">0</span></div>
+      <div class="stat-box stat-box-codex"><span class="stat-k">今日 Token (入/出)</span><span id="stTodayTok" class="stat-v">0 / 0</span></div>
+      <div class="stat-box stat-box-codex"><span class="stat-k">累计任务</span><span id="stTotalJobs" class="stat-v">0</span></div>
     </div>
     <div id="ctrlWrap" class="ctrl-collapse">
       <div class="ctrl-inner">
@@ -893,20 +1024,6 @@
             <input id="cfgMaxReads" type="number" min="0" max="10" step="1" title="单轮允许 Gemini 直接 read_file 的源码文件数上限" />
           </div>
           <button id="saveCfg" class="btn-primary">保存策略</button>
-          <div style="flex-basis:100%;height:1px;background:var(--gc-border);margin:4px 0;"></div>
-          <div class="ctrl-item">
-            <label for="cfgGeminiKey">Gemini Key <span id="geminiKeyStatus" class="sub">未配置</span></label>
-            <input id="cfgGeminiKey" type="password" placeholder="AIza... (留空保持不变)" style="width:170px;" />
-          </div>
-          <div class="ctrl-item">
-            <label for="cfgGeminiModel">默认模型</label>
-            <input id="cfgGeminiModel" type="text" placeholder="gemini-2.5-flash" style="width:140px;" />
-          </div>
-          <div class="ctrl-item">
-            <label for="cfgGeminiBase">Base URL</label>
-            <input id="cfgGeminiBase" type="text" placeholder="默认官方接口(可选)" style="width:160px;" />
-          </div>
-          <button id="saveGeminiCfg" class="btn-ghost">保存 Gemini Key</button>
         </div>
       </div>
     </div>
@@ -1690,11 +1807,9 @@
     try {
       const st = await api('stats');
       const cx = st.codex || st;
-      const gm = st.gemini || { today_calls: 0, total_calls: 0, today_input_tokens: 0, today_output_tokens: 0 };
-      setText('stTodayJobs', `${cx.today_jobs || 0} / ${cx.total_jobs || 0}`);
+      setText('stTodayJobs', String(cx.today_jobs || 0));
       setText('stTodayTok', `${fmtNum(cx.today_input_tokens)} / ${fmtNum(cx.today_output_tokens)}`);
-      setText('stGemCalls', `${gm.today_calls || 0} / ${gm.total_calls || 0}`);
-      setText('stGemTok', `${fmtNum(gm.today_input_tokens)} / ${fmtNum(gm.today_output_tokens)}`);
+      setText('stTotalJobs', String(cx.total_jobs || 0));
     } catch {}
   }
 
@@ -2069,7 +2184,18 @@
       }
     };
   }
-  $('refreshAll').onclick = () => { refreshJobs(true); loadQuota(false); if (document.querySelector('.app')?.classList.contains('view-stats')) loadCalendarStats(); };
+  $('refreshAll').onclick = () => {
+    const view = document.querySelector('.app')?.getAttribute('data-view') || 'codex';
+    if (view === 'gemini') {
+      loadGeminiConfig();
+      loadGeminiUsage();
+    } else if (view === 'stats') {
+      loadCalendarStats();
+    } else {
+      refreshJobs(true);
+      loadQuota(false);
+    }
+  };
 
   function fmtTokShort(n) {
     const v = Number(n || 0);
@@ -2158,8 +2284,19 @@
         cardCls: 'period-card-gemini',
         barCls: 'daily-bar-fill-gemini',
         unit: '调用',
-        emptyText: '本月暂无 Gemini API Key 调用记录（调用 gemini_ask 后自动累计）',
+        emptyText: '本月暂无 Gemini API Key 调用记录（调用 gemini_ask 或在 Gemini 页签测试后自动累计）',
       });
+
+      const cxMonthTok = Number(codexData?.month?.total_tokens || 0);
+      const gmMonthTok = Number(geminiData?.month?.total_tokens || 0);
+      const sumMonth = cxMonthTok + gmMonthTok;
+      const cxPct = sumMonth > 0 ? Math.round((cxMonthTok / sumMonth) * 100) : 50;
+      const gmPct = sumMonth > 0 ? (100 - cxPct) : 50;
+      if ($('splitCodexBar')) $('splitCodexBar').style.width = cxPct + '%';
+      if ($('splitGeminiBar')) $('splitGeminiBar').style.width = gmPct + '%';
+      setText('splitCodexTxt', `当月 Codex：${fmtTokShort(cxMonthTok)} (${sumMonth > 0 ? cxPct + '%' : '0%'})`);
+      setText('splitGeminiTxt', `当月 Gemini Key：${fmtTokShort(gmMonthTok)} (${sumMonth > 0 ? gmPct + '%' : '0%'})`);
+
       if (data.generated_at) {
         const dt = new Date(data.generated_at * 1000);
         setText('calStatsSub', `自然日 / 自然周 / 自然月 · 更新于 ${dt.toTimeString().slice(0, 8)}`);
@@ -2171,51 +2308,219 @@
     }
   }
 
+  function switchMainView(view) {
+    const appEl = document.querySelector('.app');
+    if (appEl) appEl.setAttribute('data-view', view);
+    document.querySelectorAll('.nav-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.view === view));
+    if (view === 'stats') loadCalendarStats();
+    if (view === 'gemini') {
+      loadGeminiConfig();
+      loadGeminiUsage();
+    }
+  }
+
   document.querySelectorAll('.stats-filter button').forEach((btn) => {
     btn.onclick = () => applyStatsScope(btn.dataset.statsScope || 'all');
   });
 
   document.querySelectorAll('.nav-tab').forEach((tab) => {
-    tab.onclick = () => {
-      const view = tab.dataset.view;
-      document.querySelectorAll('.nav-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
-      document.querySelector('.app')?.classList.toggle('view-stats', view === 'stats');
-      if (view === 'stats') loadCalendarStats();
-    };
+    tab.onclick = () => switchMainView(tab.dataset.view || 'codex');
   });
   if ($('refreshCalStats')) $('refreshCalStats').onclick = () => loadCalendarStats();
+
+  let geminiModelsList = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3.8-flash',
+    'gemini-4-neon',
+    'gemini-4-argon',
+    'gemini-2.5-pro',
+  ];
+
+  function populateGeminiModelSelect(selectedModel) {
+    const sel = $('cfgGeminiModel');
+    if (!sel) return;
+    const cur = (selectedModel || sel.value || 'gemini-3.5-flash-lite').trim();
+    const list = geminiModelsList.includes(cur) ? geminiModelsList : [cur, ...geminiModelsList];
+    sel.innerHTML = list.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+    sel.value = cur;
+  }
 
   async function loadGeminiConfig() {
     try {
       const g = await api('gemini-config');
       const st = $('geminiKeyStatus');
       if (st) {
-        st.textContent = g.has_key ? `已配置 (${g.source === 'local' ? '本地' : '环境变量'} ${g.key_masked})` : '未配置';
+        const modeLabel = g.api_mode === 'vertex_express' ? 'Vertex Express' : 'AI Studio';
+        st.textContent = g.has_key
+          ? `已配置 (${g.source === 'local' ? '本地' : '环境变量'} ${g.key_masked} · ${modeLabel})`
+          : '未配置 Key';
       }
-      if ($('cfgGeminiModel')) $('cfgGeminiModel').value = g.model || 'gemini-2.5-flash';
+      populateGeminiModelSelect(g.model || 'gemini-3.5-flash-lite');
+      if ($('cfgGeminiMode')) $('cfgGeminiMode').value = g.api_mode || 'ai_studio';
+      if ($('cfgGeminiTimeout')) $('cfgGeminiTimeout').value = String(g.timeout_s || 120);
       if ($('cfgGeminiBase')) $('cfgGeminiBase').value = g.base_url || '';
     } catch {
       // ignore
     }
   }
+
+  async function loadGeminiModels(notify = false) {
+    const btn = $('fetchGeminiModels');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api('gemini-models');
+      if (Array.isArray(res.models) && res.models.length) {
+        geminiModelsList = res.models;
+        populateGeminiModelSelect($('cfgGeminiModel')?.value);
+        if (notify) toast(`已拉取 ${res.models.length} 个可用 Gemini 模型`);
+      } else if (notify) {
+        toast(res.error || '未拉取到模型列表，使用内置列表');
+      }
+    } catch (e) {
+      if (notify) toast('拉取模型失败: ' + e.message);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function fmtTsClock(ts) {
+    if (!ts) return '--';
+    const d = new Date(Number(ts) * 1000);
+    if (Number.isNaN(d.getTime())) return '--';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${mm}-${dd} ${d.toTimeString().slice(0, 8)}`;
+  }
+
+  async function loadGeminiUsage() {
+    try {
+      const u = await api('gemini-usage');
+      setText('gemTodayCalls', String(u.day?.sessions || 0));
+      setText('gemTodayTok', `${fmtNum(u.day?.input_tokens)} / ${fmtNum(u.day?.output_tokens)}`);
+      setText('gemMonthTok', fmtTokShort(u.month?.total_tokens || 0));
+      setText('gemOkFail', `${Number(u.ok_calls || 0)} / ${Number(u.fail_calls || 0)}`);
+      if (u.generated_at) {
+        setText('gemUsageSub', `累计 ${fmtTokShort(u.total?.total_tokens || 0)} Token · 更新于 ${new Date(u.generated_at * 1000).toTimeString().slice(0, 8)}`);
+      }
+      const list = Array.isArray(u.recent) ? u.recent : [];
+      setText('gemLogCount', `${list.length} 条`);
+      const box = $('gemLogList');
+      if (!box) return;
+      if (!list.length) {
+        box.innerHTML = '<div class="daily-empty">暂无 Gemini Key 调用记录，可点击上方「测试连通」或发送一句测试</div>';
+        return;
+      }
+      box.innerHTML = list.map((r) => {
+        const okCls = r.ok ? 'gem-status-ok' : 'gem-status-err';
+        const okTxt = r.ok ? '成功' : '失败';
+        const lat = r.latency_ms ? `${r.latency_ms}ms` : '';
+        const tok = r.ok ? `入 ${fmtTokShort(r.input_tokens)} / 出 ${fmtTokShort(r.output_tokens)}` : '';
+        const detail = r.ok ? (r.prompt_preview || '(无摘要)') : (r.error || '调用失败');
+        return `
+          <div class="gem-log-row" title="${esc(detail)}">
+            <div class="gem-log-top">
+              <span class="gem-log-meta">
+                <span class="${okCls}">${okTxt}</span>
+                <span>${esc(r.model || '-')}</span>
+                ${lat ? `<span>${esc(lat)}</span>` : ''}
+                ${tok ? `<span>${esc(tok)}</span>` : ''}
+              </span>
+              <span class="gem-log-meta">${esc(fmtTsClock(r.ts))}</span>
+            </div>
+            <div class="gem-log-preview">${esc(detail)}</div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      if ($('gemLogList')) $('gemLogList').innerHTML = `<div class="daily-empty">读取 Gemini 用量失败: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function runGeminiTest(customPrompt = '') {
+    const out = $('gemTestOut');
+    const btnConn = $('testGeminiConn');
+    const btnRun = $('runGemTestPrompt');
+    if (btnConn) btnConn.disabled = true;
+    if (btnRun) btnRun.disabled = true;
+    if (out) {
+      out.hidden = false;
+      out.textContent = '正在请求 Gemini API…';
+    }
+    try {
+      const res = await api('gemini-test', {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: customPrompt,
+          model: $('cfgGeminiModel')?.value || '',
+        }),
+      });
+      const u = res.usage || {};
+      if (out) {
+        out.textContent = `[成功 · ${res.model} · ${res.latency_ms || 0}ms · 入 ${u.input_tokens || 0} / 出 ${u.output_tokens || 0}]\n${res.text || '(空回复)'}`;
+      }
+      toast(`Gemini 连通正常 (${res.latency_ms || 0}ms)`);
+      await loadGeminiUsage();
+    } catch (e) {
+      if (out) out.textContent = `[失败] ${e.message}`;
+      toast('Gemini 调用失败: ' + e.message);
+      await loadGeminiUsage();
+    } finally {
+      if (btnConn) btnConn.disabled = false;
+      if (btnRun) btnRun.disabled = false;
+    }
+  }
+
   if ($('saveGeminiCfg')) {
     $('saveGeminiCfg').onclick = async () => {
+      const btn = $('saveGeminiCfg');
+      btn.disabled = true;
       try {
         const res = await api('gemini-config', {
           method: 'POST',
           body: JSON.stringify({
             api_key: $('cfgGeminiKey')?.value || '',
-            model: $('cfgGeminiModel')?.value || 'gemini-2.5-flash',
+            model: $('cfgGeminiModel')?.value || 'gemini-3.5-flash-lite',
+            api_mode: $('cfgGeminiMode')?.value || 'ai_studio',
+            timeout_s: Number($('cfgGeminiTimeout')?.value || 120),
             base_url: $('cfgGeminiBase')?.value || '',
           }),
         });
         if ($('cfgGeminiKey')) $('cfgGeminiKey').value = '';
-        toast(res.has_key ? 'Gemini API Key 已保存' : '配置已更新（未设置 Key）');
+        toast(res.has_key ? 'Gemini 配置已保存' : '配置已保存（未设置 Key）');
         await loadGeminiConfig();
       } catch (e) {
         toast('保存失败: ' + e.message);
+      } finally {
+        btn.disabled = false;
       }
     };
+  }
+  if ($('clearGeminiKey')) {
+    $('clearGeminiKey').onclick = async () => {
+      if (!confirm('确认清空本地保存的 Gemini API Key 吗？')) return;
+      try {
+        await api('gemini-config', { method: 'POST', body: JSON.stringify({ clear_key: true }) });
+        toast('已清空本地 Gemini Key');
+        await loadGeminiConfig();
+      } catch (e) {
+        toast('清空失败: ' + e.message);
+      }
+    };
+  }
+  if ($('fetchGeminiModels')) $('fetchGeminiModels').onclick = () => loadGeminiModels(true);
+  if ($('testGeminiConn')) $('testGeminiConn').onclick = () => runGeminiTest('');
+  if ($('refreshGemUsage')) $('refreshGemUsage').onclick = () => loadGeminiUsage();
+  if ($('runGemTestPrompt')) {
+    $('runGemTestPrompt').onclick = () => runGeminiTest($('gemTestPrompt')?.value?.trim() || '用一句话介绍你自己');
+  }
+  if ($('gemTestPrompt')) {
+    $('gemTestPrompt').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        runGeminiTest($('gemTestPrompt')?.value?.trim() || '用一句话介绍你自己');
+      }
+    });
   }
   loadGeminiConfig();
   $('copyThread').onclick = () => copyText(lastThreadId, 'thread_id');

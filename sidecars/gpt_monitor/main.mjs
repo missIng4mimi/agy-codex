@@ -327,17 +327,34 @@ function maskSecret(s) {
   return s.slice(0, 4) + '••••' + s.slice(-4);
 }
 
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
+  'gemini-4-neon',
+  'gemini-4-argon',
+  'gemini-2.5-pro',
+];
+
+function normalizeGeminiMode(raw) {
+  return String(raw || '').trim().toLowerCase() === 'vertex_express' ? 'vertex_express' : 'ai_studio';
+}
+
 app.api('/api/gemini-config', async () => {
   const saved = (await readJsonFile(GEMINI_CONFIG_PATH)) || {};
   const fileKey = String(saved.api_key || '').trim();
   const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   const activeKey = fileKey || envKey;
+  const apiMode = normalizeGeminiMode(saved.api_mode);
   return {
     has_key: Boolean(activeKey),
     key_masked: maskSecret(activeKey),
     source: fileKey ? 'local' : (envKey ? 'env' : 'none'),
-    model: String(saved.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash',
+    model: String(saved.model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
+    api_mode: apiMode,
     base_url: String(saved.base_url || '').trim(),
+    timeout_s: clampInt(saved.timeout_s, 120, 15, 600),
   };
 }, 'GET');
 
@@ -345,8 +362,10 @@ app.api('/api/gemini-config', async (body) => {
   const prev = (await readJsonFile(GEMINI_CONFIG_PATH)) || {};
   const next = {
     api_key: body?.clear_key ? '' : (String(body?.api_key || '').trim() || String(prev.api_key || '').trim()),
-    model: String(body?.model || prev.model || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash',
+    model: String(body?.model || prev.model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
+    api_mode: normalizeGeminiMode(body?.api_mode ?? prev.api_mode),
     base_url: String(body?.base_url ?? prev.base_url ?? '').trim(),
+    timeout_s: clampInt(body?.timeout_s ?? prev.timeout_s, 120, 15, 600),
   };
   await atomicJsonWrite(GEMINI_CONFIG_PATH, next);
   const envKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
@@ -357,9 +376,80 @@ app.api('/api/gemini-config', async (body) => {
     key_masked: maskSecret(activeKey),
     source: next.api_key ? 'local' : (envKey ? 'env' : 'none'),
     model: next.model,
+    api_mode: next.api_mode,
     base_url: next.base_url,
+    timeout_s: next.timeout_s,
   };
 }, 'POST');
+
+app.api('/api/gemini-models', async () => {
+  try {
+    const res = await python('gemini_key_client.py', '--models');
+    if (res && Array.isArray(res.models) && res.models.length) {
+      return { ok: Boolean(res.ok), models: res.models, source: res.source || 'live', error: res.error || '' };
+    }
+  } catch (err) {
+    return { ok: false, models: FALLBACK_GEMINI_MODELS, source: 'fallback', error: err.message };
+  }
+  return { ok: false, models: FALLBACK_GEMINI_MODELS, source: 'fallback', error: '' };
+}, 'GET');
+
+app.api('/api/gemini-test', async (body) => {
+  const args = [];
+  const prompt = String(body?.prompt || '').trim();
+  if (prompt) {
+    args.push('--prompt', prompt);
+  } else {
+    args.push('--test');
+  }
+  const model = String(body?.model || '').trim();
+  if (model) {
+    args.push('--model', model);
+  }
+  const res = await python('gemini_key_client.py', ...args);
+  return res || { ok: false, error: 'Gemini 探测无响应' };
+}, 'POST');
+
+app.api('/api/gemini-usage', async () => {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dow = (todayStart.getDay() + 6) % 7;
+  const weekStart = new Date(todayStart);
+  weekStart.setDate(todayStart.getDate() - dow);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const todayKey = fmtDateKey(todayStart);
+  const weekStartKey = fmtDateKey(weekStart);
+  const monthStartKey = fmtDateKey(monthStart);
+
+  const records = await readGeminiUsageRecords();
+  const day = emptyBucket('当日', todayKey);
+  const week = emptyBucket('当周（自然周）', `${weekStartKey.slice(5)} ~ ${todayKey.slice(5)}`);
+  const month = emptyBucket('当月（自然月）', todayKey.slice(0, 7));
+  const total = emptyBucket('累计', '全部记录');
+  let okCount = 0;
+  let failCount = 0;
+
+  for (const r of records) {
+    if (r.ok === false) failCount += 1;
+    else okCount += 1;
+    addUsage(total, r);
+    if (r.date === todayKey) addUsage(day, r);
+    if (r.date >= weekStartKey && r.date <= todayKey) addUsage(week, r);
+    if (r.date >= monthStartKey && r.date <= todayKey) addUsage(month, r);
+  }
+
+  const recent = records.slice(-30).reverse();
+  return {
+    generated_at: Math.round(Date.now() / 1000),
+    ok_calls: okCount,
+    fail_calls: failCount,
+    day,
+    week,
+    month,
+    total,
+    recent,
+  };
+}, 'GET');
 
 const CODEX_SESSIONS_DIR = path.join(os.homedir(), '.codex', 'sessions');
 const GEMINI_USAGE_PATH = path.join(DATA_DIR, 'gemini_usage.jsonl');
@@ -452,11 +542,16 @@ async function readGeminiUsageRecords() {
         ts,
         date: dateKey,
         model: String(rec.model || ''),
+        api_mode: String(rec.api_mode || ''),
+        ok: rec.ok !== false,
+        latency_ms: Number(rec.latency_ms || 0),
         input_tokens: inTok,
         cached_input_tokens: Number(rec.cached_input_tokens || 0),
         output_tokens: outTok,
         reasoning_output_tokens: Number(rec.reasoning_output_tokens || 0),
         total_tokens: Number(rec.total_tokens || (inTok + outTok)),
+        prompt_preview: String(rec.prompt_preview || ''),
+        error: String(rec.error || ''),
       });
     } catch {
       // ignore malformed line
