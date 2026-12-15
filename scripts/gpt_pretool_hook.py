@@ -18,8 +18,10 @@ CODE_EXTS = {
 
 ALWAYS_ALLOW_BASENAMES = {"skill.md", "agents.md", "gemini.md", "readme.md"}
 
+GRANULARITY_HINT = " Gemini 必须先切分为单一明确目标（1–3 个关联文件），写明 scope 与 acceptance，再派给 Codex。"
+
 CMD_SEARCH_PATTERN = re.compile(
-    r"(?:^|[;&|\s])(?:get-content|gc|select-string|sls|rg|grep|egrep|fgrep|findstr)\b",
+    r"(?:^|[;&|\s])(?:get-content|gc|select-string|sls|rg|grep|egrep|fgrep|findstr|cat|type|head|tail|awk|sed|find|fd)\b",
     re.IGNORECASE,
 )
 
@@ -32,7 +34,7 @@ CMD_DEV_PATTERN = re.compile(
 
 
 def _is_under_internal_dir(path_str: str, artifact_dir: str) -> bool:
-    norm = path_str.replace("\\", "/").lower()
+    norm = "/" + path_str.replace("\\", "/").lower().strip("/") + "/"
     if "/.gemini/" in norm or "/.agents/" in norm or "/.agent/" in norm:
         return True
     if artifact_dir:
@@ -46,7 +48,7 @@ def _is_under_internal_dir(path_str: str, artifact_dir: str) -> bool:
     return False
 
 
-def _is_tiny_one_line_hotfix(tool_name: str, args: dict[str, Any]) -> bool:
+def _is_tiny_one_line_hotfix(tool_name: str, args: dict[str, Any], cfg: dict[str, Any]) -> bool:
     if tool_name != "edit_file":
         return False
     if args.get("Edits"):
@@ -58,8 +60,8 @@ def _is_tiny_one_line_hotfix(tool_name: str, args: dict[str, Any]) -> bool:
     return (
         "\n" not in target
         and "\n" not in repl
-        and len(target) <= 20
-        and len(repl) <= 20
+        and len(target) <= int(cfg.get("max_hotfix_chars", 12))
+        and len(repl) <= int(cfg.get("max_hotfix_chars", 12))
     )
 
 
@@ -88,7 +90,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
 
     tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
     tool_name = str(tool.get("name") or "")
-    if tool_name not in ("edit_file", "write_file", "read_file", "run_command"):
+    if tool_name not in ("edit_file", "write_file", "read_file", "run_command", "grep_search", "find_by_name"):
         return {"decision": "allow"}
 
     args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
@@ -107,7 +109,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                 "reason": (
                     "[AGY Codex 自动路由] 检测到通过 run_command 搜索或读取代码文件。"
                     "请改用 gpt_ask(cwd=..., prompt=...) 让 Codex 一次性完成代码检索与分析。"
-                ),
+                ) + GRANULARITY_HINT,
             }
         if CMD_DEV_PATTERN.search(cmd):
             return {
@@ -115,14 +117,35 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                 "reason": (
                     "[AGY Codex 自动路由] 检测到通过 run_command 执行测试/构建/检查或内联脚本。"
                     "请优先通过 gpt_edit 或 gpt_ask 派给 Codex 执行并自测修复。"
-                ),
+                ) + GRANULARITY_HINT,
             }
         return {"decision": "allow"}
 
     if args.get("ArtifactMetadata"):
         return {"decision": "allow"}
 
-    path_str = str(args.get("Path") or "").strip()
+    path_str = str(args.get("Path") or args.get("SearchPath") or args.get("SearchDirectory") or "").strip()
+    if tool_name in ("grep_search", "find_by_name"):
+        if not cfg.get("enforce_codex_read", True):
+            return {"decision": "allow"}
+        artifact_dir = str(payload.get("artifactDirectoryPath") or "").strip()
+        if path_str and _is_under_internal_dir(path_str, artifact_dir):
+            return {"decision": "allow"}
+        doc_exts = {".md", ".mdx", ".rst", ".txt"}
+        filters = args.get("Includes") or []
+        if isinstance(filters, str):
+            filters = [filters]
+        if tool_name == "find_by_name":
+            filters = [args.get("Pattern") or ""]
+        if Path(path_str).suffix.lower() in doc_exts or (
+            filters and all(Path(str(item)).suffix.lower() in doc_exts for item in filters)
+        ):
+            return {"decision": "allow"}
+        return {
+            "decision": "deny",
+            "reason": "[AGY Codex 自动路由] 请使用 gpt_ask(cwd=..., prompt=...) 派给 Codex 完成源码检索。" + GRANULARITY_HINT,
+        }
+
     if not path_str:
         return {"decision": "allow"}
 
@@ -138,7 +161,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
         if not cfg.get("enforce_codex_read", True):
             return {"decision": "allow"}
         conv_id = str(payload.get("conversationId") or "default")
-        limit = int(cfg.get("max_direct_reads", 1))
+        limit = int(cfg.get("max_direct_reads", 0))
         count = store.increment_turn_read_count(conv_id, path_str)
         if count > limit:
             return {
@@ -147,14 +170,14 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                     f"[AGY Codex 自动路由] 本轮已直接读取 {count} 个源码文件（上限 {limit} 个），"
                     "禁止继续批量 read_file！请立即调用 gpt_ask(cwd=..., prompt=...) "
                     "让 Codex 一次性完成读仓调研并返回精炼结论。"
-                ),
+                ) + GRANULARITY_HINT,
             }
         return {"decision": "allow"}
 
     if not cfg.get("enforce_codex_edit", True):
         return {"decision": "allow"}
 
-    if _is_tiny_one_line_hotfix(tool_name, args):
+    if _is_tiny_one_line_hotfix(tool_name, args, cfg):
         return {"decision": "allow"}
 
     filename = p_obj.name or path_str
@@ -164,7 +187,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
             f"[AGY Codex 自动路由] 检测到直接修改代码文件 ({filename})。"
             "请改用 MCP 工具 gpt_edit(cwd=..., prompt=...) 派给 Codex 执行编码与自测；"
             "如需临时关闭，可在 AGY Codex 侧栏「策略设置」中关闭「代码自动路由」。"
-        ),
+        ) + GRANULARITY_HINT,
     }
 
 

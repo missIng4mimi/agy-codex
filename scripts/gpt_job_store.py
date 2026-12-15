@@ -277,7 +277,11 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "enforce_codex_edit": True,
     "enforce_codex_read": True,
     "enforce_codex_cmd": True,
-    "max_direct_reads": 1,
+    "max_direct_reads": 0,
+    "max_hotfix_chars": 12,
+    "granularity_mode": "warn",  # "off" | "warn" | "strict"
+    "max_prompt_chars": 1800,
+    "max_subtasks_per_call": 3,
     "default_model": DEFAULT_MODEL,
     "default_effort": DEFAULT_EFFORT,
 }
@@ -305,9 +309,17 @@ def _normalize_effort(raw: Any) -> str:
     return DEFAULT_EFFORT
 
 
+def _normalize_config_int(raw: Any, default: int, minimum: int) -> int:
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < minimum:
+        return default
+    return raw
+
+
 def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
     src = raw if isinstance(raw, dict) else {}
     return {
+        **DEFAULT_USAGE_CONFIG,
+        **src,
         "quota_poll_interval_s": _clamp_num(src.get("quota_poll_interval_s"), 300, 60, 3600),
         "soft_warn_percent": _clamp_num(src.get("soft_warn_percent"), 20, 0, 80),
         "hard_stop_percent": _clamp_num(src.get("hard_stop_percent"), 0, 0, 50),
@@ -315,7 +327,12 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
         "enforce_codex_read": bool(src.get("enforce_codex_read", True)),
         "enforce_codex_cmd": bool(src.get("enforce_codex_cmd", True)),
-        "max_direct_reads": _clamp_num(src.get("max_direct_reads"), 1, 0, 10),
+        "max_direct_reads": _normalize_config_int(src.get("max_direct_reads"), 0, 0),
+        "max_hotfix_chars": _normalize_config_int(src.get("max_hotfix_chars"), 12, 0),
+        "granularity_mode": src.get("granularity_mode")
+        if src.get("granularity_mode") in ("off", "warn", "strict") else "warn",
+        "max_prompt_chars": _normalize_config_int(src.get("max_prompt_chars"), 1800, 1),
+        "max_subtasks_per_call": _normalize_config_int(src.get("max_subtasks_per_call"), 3, 1),
         "default_model": _normalize_model(src.get("default_model")),
         "default_effort": _normalize_effort(src.get("default_effort")),
     }

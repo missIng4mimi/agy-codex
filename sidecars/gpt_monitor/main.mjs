@@ -34,7 +34,7 @@ const DEFAULT_CONFIG = {
   enforce_codex_edit: true,
   enforce_codex_read: true,
   enforce_codex_cmd: true,
-  max_direct_reads: 1,
+  max_direct_reads: 0,
   default_model: DEFAULT_MODEL,
   default_effort: DEFAULT_EFFORT,
 };
@@ -70,7 +70,7 @@ function normalizeConfig(raw) {
     enforce_codex_edit: s.enforce_codex_edit === undefined ? true : Boolean(s.enforce_codex_edit),
     enforce_codex_read: s.enforce_codex_read === undefined ? true : Boolean(s.enforce_codex_read),
     enforce_codex_cmd: s.enforce_codex_cmd === undefined ? true : Boolean(s.enforce_codex_cmd),
-    max_direct_reads: clampInt(s.max_direct_reads, 1, 0, 10),
+    max_direct_reads: clampInt(s.max_direct_reads, 0, 0, 10),
     default_model: normalizeModel(s.default_model),
     default_effort: normalizeEffort(s.default_effort),
   };

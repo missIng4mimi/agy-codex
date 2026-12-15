@@ -6,6 +6,7 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -33,6 +34,10 @@ WAIT = dict(type="integer", default=30, minimum=0, maximum=60,
             description="Seconds to wait for completion. Zero returns immediately.")
 JOB_ID = dict(type="string", pattern="^[a-zA-Z0-9_-]+$")
 COMMON = {
+    "scope": dict(type="string", description="Gemini 划定的本次单任务范围边界（文件/模块/函数）。"),
+    "acceptance": dict(type="string", description="本次单任务的验收标准（测试命令/预期输出）。"),
+    "allow_large_task": dict(type="boolean", default=False,
+                             description="仅在确实无法拆分时，由 Gemini 显式豁免大任务拦截。"),
     "cwd": dict(type="string", description="Absolute working directory"),
     "prompt": dict(type="string", description="Task instructions or optional review focus"),
     "model": dict(type="string", default="default",
@@ -350,6 +355,30 @@ def resolve_model_and_effort(
     return model, effort
 
 
+def _check_granularity(prompt, scope, acceptance, allow_large_task, cfg):
+    """Return (blocking MCP result or None, warning text) for the original prompt.
+
+    Scope and acceptance are separate metadata, excluded from size accounting.
+    """
+    mode = cfg.get("granularity_mode", "warn")
+    chars = len(prompt)
+    subtasks = len(re.findall(r"^\s*(?:\d+[\.\)、]|[-*]\s+)", prompt, re.MULTILINE))
+    max_chars = _nonneg_int(cfg.get("max_prompt_chars"), 1800)
+    max_subtasks = _nonneg_int(cfg.get("max_subtasks_per_call"), 3)
+    if mode == "off" or allow_large_task or (chars <= max_chars and subtasks <= max_subtasks):
+        return None, ""
+    detail = f"prompt 长度 {chars}/{max_chars}，子任务行数 {subtasks}/{max_subtasks}。"
+    if mode == "strict":
+        return _text_result(
+            "[颗粒度拦截] " + detail
+            + "请 Gemini 拆分为 2–4 个单一目标小任务并发派单；仅在确实无法拆分时显式传 allow_large_task=true。",
+            True,
+        ), ""
+    if mode == "warn":
+        return None, "[颗粒度提醒] " + detail + "请 Gemini 下次按单一目标拆分，并填写 scope / acceptance。"
+    return None, ""
+
+
 def _handle_start_job(
     name: str,
     arguments: dict[str, Any],
@@ -493,7 +522,28 @@ def _handle_tool_call(
     if name == "gpt_models":
         return _handle_models()
     if name in ("gpt_ask", "gpt_edit", "gpt_review"):
-        return _handle_start_job(name, arguments, req_id=req_id, progress_token=progress_token)
+        raw_prompt = arguments.get("prompt")
+        prompt = raw_prompt if isinstance(raw_prompt, str) else ""
+        scope = arguments.get("scope")
+        acceptance = arguments.get("acceptance")
+        blocked, warning = _check_granularity(
+            prompt, scope, acceptance, arguments.get("allow_large_task", False) is True,
+            store.load_usage_config(),
+        )
+        if blocked is not None:
+            return blocked
+        headers = []
+        for label, value in (("范围边界", scope), ("验收标准", acceptance)):
+            if isinstance(value, str) and value.strip():
+                headers.append(f"【{label}】{value.strip()}")
+        # Preserve required-prompt validation for ask/edit when only metadata is supplied.
+        if headers and (prompt.strip() or name == "gpt_review"):
+            arguments = dict(arguments)
+            arguments["prompt"] = "\n".join(headers) + "\n请严格遵守 Gemini 划定的范围边界和验收标准。\n\n" + prompt
+        result = _handle_start_job(name, arguments, req_id=req_id, progress_token=progress_token)
+        if warning:
+            result["content"][0]["text"] = warning + "\n\n" + result["content"][0]["text"]
+        return result
     if name == "gpt_job_status":
         return _handle_job_status(arguments, req_id=req_id, progress_token=progress_token)
     if name == "gpt_job_output":

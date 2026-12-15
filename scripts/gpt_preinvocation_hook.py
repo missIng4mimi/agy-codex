@@ -10,7 +10,7 @@ from typing import Any
 import gpt_job_store as store
 
 ACK_ONLY_PATTERN = re.compile(
-    r"^\s*(?:好|好的|好哒|行|行吧|嗯|嗯嗯|ok|okay|yes|yep|sure|thanks|thank you|thx|谢谢|收到|明白|继续|go on)[!！。.,，\s]*$",
+    r"^\s*(?:好|好的|好哒|行|行吧|嗯|嗯嗯|ok|okay|yes|yep|sure|thanks|thank you|thx|谢谢|收到|明白)[!！。.,，\s]*$",
     re.IGNORECASE,
 )
 
@@ -58,6 +58,7 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
                 {
                     "systemMessage": {
                         "systemMessage": (
+                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
                             f"[AGY Codex 自动路由] 当前工作区已有运行中的 GPT 后台任务 ({', '.join(active_ids)})，"
                             f'优先调用 gpt_job_status(job_id="{active_ids[0]}", wait_seconds=30) 查看进度，避免重复派单。'
                         )
@@ -85,6 +86,7 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
                 {
                     "systemMessage": {
                         "systemMessage": (
+                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
                             "[AGY Codex 强力自动路由] 凡涉及代码分析、架构设计、排障、脚本编写或技术方案评估，"
                             f"第一步优先派给 gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
                             "支持 wait_seconds=0 并发与 resume=thread_id 续跑）。"
@@ -98,6 +100,7 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
             {
                 "systemMessage": {
                     "systemMessage": (
+                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
                         "[AGY Codex 强力自动路由] 默认第一步直接把本轮代码调研、实现、重构、排障、测试、脚本或 Review "
                         "派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑；"
                         f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort）。"
