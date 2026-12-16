@@ -31,9 +31,9 @@ const DEFAULT_CONFIG = {
   soft_warn_percent: 20,
   hard_stop_percent: 0,
   auto_downgrade_effort: false,
-  enforce_codex_edit: true,
-  enforce_codex_read: true,
-  enforce_codex_cmd: true,
+  enforce_codex_edit: false,
+  enforce_codex_read: false,
+  enforce_codex_cmd: false,
   max_direct_reads: 0,
   default_model: DEFAULT_MODEL,
   default_effort: DEFAULT_EFFORT,
@@ -46,16 +46,8 @@ function clampInt(raw, def, min, max) {
 
 function isAllowedModel(slug) {
   if (typeof slug !== 'string') return false;
-  const m = slug.trim().match(/^gpt-(\d+)(?:\.(\d+))?(?:-([a-z0-9._-]+))?$/i);
-  if (!m) return false;
-  const major = Number(m[1]);
-  const minor = Number(m[2] || 0);
-  const tier = (m[3] || '').toLowerCase();
-  if (major > 6 || (major === 6 && minor > 3)) return true;
-  if (major === 6 && minor === 3) {
-    return ['astra', 'pro', 'ultra', 'max'].includes(tier);
-  }
-  return false;
+  const cleaned = slug.trim();
+  return cleaned.length > 0 && cleaned.toLowerCase() !== 'default';
 }
 
 function normalizeModel(v) {
@@ -78,9 +70,9 @@ function normalizeConfig(raw) {
     soft_warn_percent: clampInt(s.soft_warn_percent, 20, 0, 80),
     hard_stop_percent: clampInt(s.hard_stop_percent, 0, 0, 50),
     auto_downgrade_effort: Boolean(s.auto_downgrade_effort),
-    enforce_codex_edit: s.enforce_codex_edit === undefined ? true : Boolean(s.enforce_codex_edit),
-    enforce_codex_read: s.enforce_codex_read === undefined ? true : Boolean(s.enforce_codex_read),
-    enforce_codex_cmd: s.enforce_codex_cmd === undefined ? true : Boolean(s.enforce_codex_cmd),
+    enforce_codex_edit: s.enforce_codex_edit === undefined ? false : Boolean(s.enforce_codex_edit),
+    enforce_codex_read: s.enforce_codex_read === undefined ? false : Boolean(s.enforce_codex_read),
+    enforce_codex_cmd: s.enforce_codex_cmd === undefined ? false : Boolean(s.enforce_codex_cmd),
     max_direct_reads: clampInt(s.max_direct_reads, 0, 0, 10),
     default_model: normalizeModel(s.default_model),
     default_effort: normalizeEffort(s.default_effort),

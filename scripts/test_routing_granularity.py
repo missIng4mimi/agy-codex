@@ -48,6 +48,13 @@ class TestPretoolRouting(IsolatedUsageConfig):
         self.assertIn("scope", result["reason"])
         self.assertIn("acceptance", result["reason"])
 
+    def test_default_config_allows_gemini_autonomous_routing(self):
+        store.save_usage_config({})
+        self.assertEqual(self.decide("read_file", Path="project/src/main.py"), {"decision": "allow"})
+        self.assertEqual(self.decide("edit_file", Path="project/src/main.py", Target="a\nb", Replacement="c\nd"), {"decision": "allow"})
+        self.assertEqual(self.decide("run_command", CommandLine="pytest"), {"decision": "allow"})
+        self.assertEqual(invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]}), {})
+
     def test_first_source_read_is_denied(self):
         self.assertEqual(store.load_usage_config()["max_direct_reads"], 0)
         self.assertDenied(self.decide("read_file", Path="project/src/main.py"))

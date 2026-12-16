@@ -96,7 +96,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
     args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
 
     if tool_name == "run_command":
-        if not cfg.get("enforce_codex_cmd", True):
+        if not cfg.get("enforce_codex_cmd", False):
             return {"decision": "allow"}
         cmd = str(args.get("CommandLine") or args.get("command") or "").strip()
         if not cmd:
@@ -126,7 +126,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
 
     path_str = str(args.get("Path") or args.get("SearchPath") or args.get("SearchDirectory") or "").strip()
     if tool_name in ("grep_search", "find_by_name"):
-        if not cfg.get("enforce_codex_read", True):
+        if not cfg.get("enforce_codex_read", False):
             return {"decision": "allow"}
         artifact_dir = str(payload.get("artifactDirectoryPath") or "").strip()
         if path_str and _is_under_internal_dir(path_str, artifact_dir):
@@ -158,7 +158,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
         return {"decision": "allow"}
 
     if tool_name == "read_file":
-        if not cfg.get("enforce_codex_read", True):
+        if not cfg.get("enforce_codex_read", False):
             return {"decision": "allow"}
         conv_id = str(payload.get("conversationId") or "default")
         limit = int(cfg.get("max_direct_reads", 0))
@@ -174,7 +174,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
             }
         return {"decision": "allow"}
 
-    if not cfg.get("enforce_codex_edit", True):
+    if not cfg.get("enforce_codex_edit", False):
         return {"decision": "allow"}
 
     if _is_tiny_one_line_hotfix(tool_name, args, cfg):
@@ -193,6 +193,8 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
 
 if __name__ == "__main__":
     try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         print(json.dumps(decide(json.load(sys.stdin.buffer)), ensure_ascii=False))
     except Exception:
         print('{"decision": "allow"}')

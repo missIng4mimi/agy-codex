@@ -1031,10 +1031,10 @@ class CodexJob:
 
             # Sandbox and cwd belong to exec, including when resuming a thread.
             cmd.extend(["-C", self.cwd])
+            if os.name == "nt" and not self.use_user_config:
+                cmd.extend(_windows_sandbox_flags(self.env))
             if self.mode == "edit":
                 cmd.append("--approve-for-me")
-                if os.name == "nt" and not self.use_user_config:
-                    cmd.extend(_windows_sandbox_flags(self.env))
                 if self.worktree:
                     cmd.append("--worktree")
             else:

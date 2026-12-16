@@ -68,7 +68,7 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     cfg = store.load_usage_config()
-    if not (cfg.get("enforce_codex_edit", True) or cfg.get("enforce_codex_read", True) or cfg.get("enforce_codex_cmd", True)):
+    if not (cfg.get("enforce_codex_edit", False) or cfg.get("enforce_codex_read", False) or cfg.get("enforce_codex_cmd", False)):
         return {}
     if _quota_exhausted(cfg):
         return {}
@@ -115,6 +115,8 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
 
 if __name__ == "__main__":
     try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         print(json.dumps(decide(json.load(sys.stdin.buffer)), ensure_ascii=False))
     except Exception:
         print("{}")

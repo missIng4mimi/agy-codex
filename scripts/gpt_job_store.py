@@ -274,9 +274,9 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "soft_warn_percent": 20,
     "hard_stop_percent": 0,
     "auto_downgrade_effort": False,
-    "enforce_codex_edit": True,
-    "enforce_codex_read": True,
-    "enforce_codex_cmd": True,
+    "enforce_codex_edit": False,
+    "enforce_codex_read": False,
+    "enforce_codex_cmd": False,
     "max_direct_reads": 0,
     "max_hotfix_chars": 12,
     "granularity_mode": "warn",  # "off" | "warn" | "strict"
@@ -296,23 +296,12 @@ def _clamp_num(raw: Any, default: int, lo: int, hi: int) -> int:
 def is_allowed_model(value: Any) -> bool:
     if not isinstance(value, str):
         return False
-    m = re.fullmatch(r"^gpt-(\d+)(?:\.(\d+))?(?:-([a-z0-9._-]+))?$",
-                     value.strip(), re.IGNORECASE)
-    if not m:
-        return False
-    try:
-        major = int(m.group(1))
-        minor = int(m.group(2) or 0)
-    except ValueError:
-        return False
-    tier = (m.group(3) or "").lower()
-    return (major, minor) > (6, 3) or (
-        (major, minor) == (6, 3) and tier in {"astra", "pro", "ultra", "max"}
-    )
+    cleaned = value.strip()
+    return bool(cleaned) and cleaned.lower() != "default"
 
 
 def filter_allowed_models(models: list[str]) -> list[str]:
-    return list(dict.fromkeys(m for m in models if is_allowed_model(m))) or [DEFAULT_MODEL]
+    return list(dict.fromkeys(m.strip() for m in models if is_allowed_model(m))) or [DEFAULT_MODEL]
 
 
 def _normalize_model(value: Any) -> str:
@@ -342,9 +331,9 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "soft_warn_percent": _clamp_num(src.get("soft_warn_percent"), 20, 0, 80),
         "hard_stop_percent": _clamp_num(src.get("hard_stop_percent"), 0, 0, 50),
         "auto_downgrade_effort": bool(src.get("auto_downgrade_effort", False)),
-        "enforce_codex_edit": bool(src.get("enforce_codex_edit", True)),
-        "enforce_codex_read": bool(src.get("enforce_codex_read", True)),
-        "enforce_codex_cmd": bool(src.get("enforce_codex_cmd", True)),
+        "enforce_codex_edit": bool(src.get("enforce_codex_edit", False)),
+        "enforce_codex_read": bool(src.get("enforce_codex_read", False)),
+        "enforce_codex_cmd": bool(src.get("enforce_codex_cmd", False)),
         "max_direct_reads": _normalize_config_int(src.get("max_direct_reads"), 0, 0),
         "max_hotfix_chars": _normalize_config_int(src.get("max_hotfix_chars"), 12, 0),
         "granularity_mode": src.get("granularity_mode")
