@@ -5,11 +5,12 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码�
 
 # AGY Codex v3.6.0
 
-## 由 Gemini 自主判断派单
+## 清晰分工与进度成果管控
 
-默认不开启强制拦截，由 Gemini 根据任务需要自主决定直接执行还是派发给 Codex：
-- **按需派单**：小范围精确读改可直接完成；涉及大范围代码库调研、独立模块实现、多文件重构或独立 Code Review 时，主动派给 Codex 处理。
-- **多路并发 & 连续打磨**：调研/方案/实现/测试拆分时可用 `wait_seconds=0` 并发派多路；需要多轮深化或返工可传 `resume=thread_id` 原地续聊；实质性改动完成后可补一次 `gpt_review`。
+默认不开启强制拦截，按以下分工由 Gemini 统筹调度、GPT/Codex 承接重执行：
+- **Gemini 负责小任务与统筹管理**：搜文件（`grep_search` / `find_by_name`）、局部读改、简单命令、需求拆解、进度巡检（`gpt_job_status`）与最终成果核对验收。
+- **GPT/Codex 负责大型执行与复杂决策**：大范围代码库调研、多文件实现/深度重构、复杂技术决策、疑难排障及独立 Code Review。
+- **并发与防重复提交护栏**：服务端自动拦截重复任务（同 `prompt_hash` 或同 `resume`/`thread_id` 活跃任务）、同工作区未启用 `worktree=true` 的并发写冲突，以及超过 `max_concurrent_jobs`（默认 3）的并发派单；可通过 `gpt_job_status()` 查看活跃任务、`scope` 与 `output_file` 统一管理成果。
 
 默认 `model` 与 `effort` 可在侧栏「策略设置」配置（初始默认 `default_model="gpt-6.3-astra"`、`default_effort="low"`、`quota_guard=0`）。不对模型版本设硬性限制，可自由选择其他模型；调用时省略或传 `"default"` 即采用配置默认档；复杂改造、疑难排障或深度审查时 AGY 仍可自行上调 `effort` 为 `medium` / `high` / `xhigh`。禁传密钥和 Token，未授权不得 SSH 或改生产库。
 

@@ -444,9 +444,49 @@ def _handle_start_job(
     worktree = bool(arguments.get("worktree", False)) if mode == "edit" else False
     base_ref = str(arguments.get("base") or "").strip() if mode == "review" else ""
     commit_ref = str(arguments.get("commit") or "").strip() if mode == "review" else ""
+    scope_raw = arguments.get("scope")
+    scope = scope_raw.strip() if isinstance(scope_raw, str) else ""
+    prompt_hash = store.compute_prompt_hash(mode, cwd, prompt, scope=scope, resume=resume)
+
+    conflict = store.check_active_job_conflicts(
+        mode,
+        cwd,
+        prompt,
+        scope=scope,
+        worktree=worktree,
+        resume=resume,
+        max_concurrent=int(cfg.get("max_concurrent_jobs", 3)),
+    )
+    if conflict is not None:
+        kind = conflict["conflict"]
+        if kind == "duplicate":
+            ex = conflict["existing"]
+            return _text_result(
+                f"DUPLICATE_PREVENTED: 已有相同或同会话的活跃 GPT 任务正在执行中，请勿重复提交。\n"
+                f"job_id: {ex['job_id']} | status: {ex['status']} | elapsed: {ex.get('elapsed_s', 0)}s\n"
+                f"output_file: {ex.get('response_file', '')}\n"
+                f"next: 请调用 gpt_job_status(job_id=\"{ex['job_id']}\", wait_seconds=30) 跟踪进度。",
+                is_error=False,
+            )
+        if kind == "workspace_write_conflict":
+            ex = conflict["existing"]
+            return _text_result(
+                f"WORKSPACE_WRITE_CONFLICT: 工作区 {cwd} 已有活跃的写任务 {ex['job_id']} ({ex['status']})。\n"
+                f"为避免并发改写冲突，请等待其完成（gpt_job_status(job_id=\"{ex['job_id']}\")）或显式传入 worktree=true 进行隔离。",
+                is_error=True,
+            )
+        active_ids = ", ".join(j["job_id"] for j in conflict.get("active_jobs", []))
+        return _text_result(
+            f"CONCURRENCY_LIMIT: 当前已有 {len(conflict.get('active_jobs', []))} 个活跃 GPT 任务（上限 {conflict.get('limit', 3)}）：{active_ids}。\n"
+            f"请先通过 gpt_job_status() 巡检并等待部分任务完成后再派单。",
+            is_error=True,
+        )
 
     store.prune_old_jobs(100)
-    jid, directory, state = store.create_job_dir(mode, cwd, prompt, model, effort, timeout, idle_timeout, interval)
+    jid, directory, state = store.create_job_dir(
+        mode, cwd, prompt, model, effort, timeout, idle_timeout, interval,
+        scope=scope, worktree=worktree, resume=resume, prompt_hash=prompt_hash,
+    )
     cmd = [sys.executable, "-u", str(SCRIPT_DIR / "gpt_worker.py"),
            "--job-dir", str(directory), "--check-interval", str(interval), "--mode", mode,
            "--cwd", cwd, "--prompt-file", state["prompt_file"], "--model", model,
@@ -484,13 +524,16 @@ def _handle_job_status(
         snaps = store.list_job_states()
         if not snaps:
             return _text_result("No jobs recorded on disk.", is_error=False)
-        lines = ["GPT Jobs:"]
+        active_cnt = sum(1 for s in snaps if s.get("status") in store.ACTIVE)
+        lines = [f"GPT Jobs (active={active_cnt}, total={len(snaps)}):"]
         for s in snaps:
             tid = s.get("thread_id") or "-"
             last_ev = (s.get("recent_events") or ["-"])[-1]
+            scope_txt = f" | scope={s['scope']}" if s.get("scope") else ""
             lines.append(
                 f"- {s['job_id']} | {s['status']} | mode={s['mode']} | "
-                f"elapsed={s['elapsed_s']}s | idle={s['idle_s']}s | thread_id={tid} | last={last_ev}"
+                f"elapsed={s['elapsed_s']}s | idle={s['idle_s']}s | thread_id={tid}{scope_txt} | "
+                f"output_file={s.get('response_file', '-')} | last={last_ev}"
             )
         return _text_result("\n".join(lines), is_error=False)
 

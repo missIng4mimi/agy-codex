@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -121,20 +122,97 @@ def append_event_jsonl(
         out.flush()
 
 
+def _normalize_cwd_key(cwd: str) -> str:
+    try:
+        resolved = str(Path(cwd).resolve())
+    except OSError:
+        resolved = str(cwd)
+    norm = resolved.replace("\\", "/").rstrip("/")
+    return norm.lower() if os.name == "nt" else norm
+
+
+def compute_prompt_hash(
+    mode: str,
+    cwd: str,
+    prompt: str,
+    scope: str = "",
+    resume: str = "",
+) -> str:
+    payload = "\n".join([
+        mode.strip().lower(),
+        _normalize_cwd_key(cwd),
+        " ".join(prompt.split()),
+        " ".join(scope.split()),
+        resume.strip(),
+    ])
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
+def check_active_job_conflicts(
+    mode: str,
+    cwd: str,
+    prompt: str,
+    *,
+    scope: str = "",
+    worktree: bool = False,
+    resume: str = "",
+    max_concurrent: int = 3,
+) -> dict[str, Any] | None:
+    target_hash = compute_prompt_hash(mode, cwd, prompt, scope=scope, resume=resume)
+    target_cwd = _normalize_cwd_key(cwd)
+    target_resume = resume.strip()
+    active_jobs: list[dict[str, Any]] = []
+    for job in list_job_states(limit=50, reconcile=True):
+        if job.get("status") not in ACTIVE:
+            continue
+        pid = job.get("worker_pid")
+        if pid is not None and not is_pid_alive(pid):
+            continue
+        active_jobs.append(job)
+
+    for job in active_jobs:
+        if target_hash and job.get("prompt_hash") == target_hash:
+            return {"conflict": "duplicate", "existing": job}
+        if target_resume and (
+            job.get("resume") == target_resume or job.get("thread_id") == target_resume
+        ):
+            return {"conflict": "duplicate", "existing": job}
+
+    if mode == "edit" and not worktree:
+        for job in active_jobs:
+            if (
+                job.get("mode") == "edit"
+                and not job.get("worktree")
+                and _normalize_cwd_key(str(job.get("cwd") or "")) == target_cwd
+            ):
+                return {"conflict": "workspace_write_conflict", "existing": job}
+
+    if len(active_jobs) >= max(1, int(max_concurrent)):
+        return {
+            "conflict": "concurrency_limit",
+            "active_jobs": active_jobs,
+            "limit": max(1, int(max_concurrent)),
+        }
+    return None
+
+
 def create_job_dir(mode: str, cwd: str, prompt: str, model: str = "", effort: str = "low",
                    timeout: int = 0, idle_timeout: int = 300,
-                   check_interval: int = 30) -> tuple[str, Path, dict[str, Any]]:
+                   check_interval: int = 30, *, scope: str = "", worktree: bool = False,
+                   resume: str = "", prompt_hash: str = "") -> tuple[str, Path, dict[str, Any]]:
     job_id = "gpt-" + uuid.uuid4().hex[:16]
     directory = get_jobs_dir() / job_id
     directory.mkdir(mode=0o700)
     atomic_write_text(directory / "prompt.md", prompt)
     now = time.time()
+    effective_hash = prompt_hash or compute_prompt_hash(mode, cwd, prompt, scope=scope, resume=resume)
     state = dict(
         job_id=job_id, ok=False, status="pending", returncode=None, mode=mode, cwd=str(cwd),
         model=model, effort=effort, timeout=timeout, idle_timeout=idle_timeout,
         check_interval=check_interval, created_at=now, updated_at=now, started_at=None,
         finished_at=None, last_activity_at=None, elapsed_s=0.0, idle_s=0.0,
         worker_pid=None, codex_pid=None, thread_id="", prompt_preview=" ".join(prompt.split())[:240],
+        scope=scope, worktree=bool(worktree), resume=resume, prompt_hash=effective_hash,
         recent_events=[], files_changed=[], errors=[], usage={}, response_chars=0, response_preview="",
         response_file=str(directory / "output.md"), events_file=str(directory / "events.jsonl"),
         prompt_file=str(directory / "prompt.md"),
@@ -282,6 +360,7 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "granularity_mode": "warn",  # "off" | "warn" | "strict"
     "max_prompt_chars": 1800,
     "max_subtasks_per_call": 3,
+    "max_concurrent_jobs": 3,
     "default_model": DEFAULT_MODEL,
     "default_effort": DEFAULT_EFFORT,
 }
@@ -340,6 +419,7 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         if src.get("granularity_mode") in ("off", "warn", "strict") else "warn",
         "max_prompt_chars": _normalize_config_int(src.get("max_prompt_chars"), 1800, 1),
         "max_subtasks_per_call": _normalize_config_int(src.get("max_subtasks_per_call"), 3, 1),
+        "max_concurrent_jobs": _clamp_num(src.get("max_concurrent_jobs"), 3, 1, 10),
         "default_model": _normalize_model(src.get("default_model")),
         "default_effort": _normalize_effort(src.get("default_effort")),
     }
