@@ -7,9 +7,9 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 完成大型代码实现�
 
 ## 核心分工
 
-- **Gemini（小任务与统筹）**：搜文件、局部读改、状态查询、进度巡检（`gpt_job_status`）与最终成果验收（`git diff` / 测试）。
-- **GPT/Codex（重执行与复杂决策）**：大范围调研、多模块实现/重构、复杂排障与独立 Review。按完整目标整块派单，充分发挥 GPT 自主调研、决策与自测修复的主动性。
-- 默认不开启 `PreToolUse` 硬拦截；默认模型 `gpt-6.3-astra`、`effort="low"`，不限制模型版本，可按需切换或上调 `effort`。
+- **GPT/Codex（默认优先派单）**：凡涉及代码编写、修改、重构、大范围调研、复杂排障与独立 Review，必须优先调用 `gpt_edit` / `gpt_ask` / `gpt_review`（不要因 `gpt_*` 为 Lazy MCP 工具而跳过派单）。按完整目标整块派单，充分发挥 GPT 自主调研、决策与自测修复的主动性。
+- **Gemini（极小热修与统筹）**：极小单行热修（≤12 字符）、搜文件、局部读改、状态查询、进度巡检（`gpt_job_status`）与最终成果验收（`git diff` / 测试）。
+- 默认开启 `enforce_codex_edit=true`（代码修改自动路由），读文件与命令默认不硬拦截（侧栏「策略设置」可按需调整）；默认模型 `gpt-6.3-astra`、`effort="low"`，不限制模型版本，可按需切换或上调 `effort`。
 
 ## 工具速查
 

@@ -48,12 +48,27 @@ class TestPretoolRouting(IsolatedUsageConfig):
         self.assertIn("scope", result["reason"])
         self.assertIn("acceptance", result["reason"])
 
-    def test_default_config_allows_gemini_autonomous_routing(self):
+    def test_default_config_routes_edits_and_injects_guidance(self):
         store.save_usage_config({})
+        self.assertTrue(store.load_usage_config()["enforce_codex_edit"])
         self.assertEqual(self.decide("read_file", Path="project/src/main.py"), {"decision": "allow"})
-        self.assertEqual(self.decide("edit_file", Path="project/src/main.py", Target="a\nb", Replacement="c\nd"), {"decision": "allow"})
         self.assertEqual(self.decide("run_command", CommandLine="pytest"), {"decision": "allow"})
-        self.assertEqual(invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]}), {})
+        self.assertDenied(self.decide("edit_file", Path="project/src/main.py", Target="a\nb", Replacement="c\nd"))
+        result = invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]})
+        message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
+        for expected in ("Gemini", "Codex", "gpt_ask", "gpt_edit", "gpt_review"):
+            self.assertIn(expected, message)
+
+    def test_preinvocation_still_injects_guidance_when_enforce_flags_all_false(self):
+        store.save_usage_config({
+            "enforce_codex_read": False,
+            "enforce_codex_edit": False,
+            "enforce_codex_cmd": False,
+        })
+        result = invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]})
+        message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
+        for expected in ("Gemini", "Codex", "gpt_ask", "gpt_edit", "gpt_review"):
+            self.assertIn(expected, message)
 
     def test_first_source_read_is_denied(self):
         self.assertEqual(store.load_usage_config()["max_direct_reads"], 0)

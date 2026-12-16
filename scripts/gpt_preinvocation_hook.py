@@ -68,8 +68,6 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
         }
 
     cfg = store.load_usage_config()
-    if not (cfg.get("enforce_codex_edit", False) or cfg.get("enforce_codex_read", False) or cfg.get("enforce_codex_cmd", False)):
-        return {}
     if _quota_exhausted(cfg):
         return {}
 
@@ -89,7 +87,7 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
                             "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
                             "[AGY Codex 强力自动路由] 凡涉及代码分析、架构设计、排障、脚本编写或技术方案评估，"
                             f"第一步优先派给 gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
-                            "支持 wait_seconds=0 并发与 resume=thread_id 续跑）。"
+                            "支持 wait_seconds=0 并发与 resume=thread_id 续跑；不要因为 gpt_* 是 MCP 工具而跳过派单）。"
                         )
                     }
                 }
@@ -103,7 +101,8 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
                             "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
                         "[AGY Codex 强力自动路由] 默认第一步直接把本轮代码调研、实现、重构、排障、测试、脚本或 Review "
                         "派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑；"
-                        f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort）。"
+                        f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort；"
+                        "不要因为 gpt_* 是 MCP 工具而跳过派单）。"
                         "注意控制任务颗粒度：单次聚焦单一明确目标并写清范围边界与验收标准，大需求先拆成多个小任务再派单。"
                         "不要自己连续 read_file、不要用 run_command 搜代码/跑测试、不要手改源码；派单后每 30 秒巡检进度直至完成。"
                     )
