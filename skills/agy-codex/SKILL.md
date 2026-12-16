@@ -1,60 +1,33 @@
 ---
 name: agy-codex
-description: 使用 AGY Codex MCP 或本机 Codex CLI 高频主动完成代码库调研、设计、开发、自测、审查、后台进度巡检、用量管控与中断恢复。适用于所有工程与 GPT/Codex 任务。
+description: 使用 AGY Codex MCP 或本机 Codex CLI 完成大型代码实现、复杂决策、重构与 Code Review，配合 Gemini 统筹进度与成果验收。
 ---
 
 # AGY Codex v3.6.0
 
-## 清晰分工与进度成果管控
+## 核心分工
 
-默认不开启强制拦截，按以下分工由 Gemini 统筹调度、GPT/Codex 承接重执行：
-- **Gemini 负责小任务与统筹管理**：搜文件（`grep_search` / `find_by_name`）、局部读改、简单命令、需求拆解、进度巡检（`gpt_job_status`）与最终成果核对验收。
-- **GPT/Codex 负责大型执行与复杂决策**：大范围代码库调研、多文件实现/深度重构、复杂技术决策、疑难排障及独立 Code Review。
-- **并发与防重复提交护栏**：服务端自动拦截重复任务（同 `prompt_hash` 或同 `resume`/`thread_id` 活跃任务）、同工作区未启用 `worktree=true` 的并发写冲突，以及超过 `max_concurrent_jobs`（默认 3）的并发派单；可通过 `gpt_job_status()` 查看活跃任务、`scope` 与 `output_file` 统一管理成果。
+- **Gemini（小任务与统筹）**：搜文件、局部读改、状态查询、进度巡检（`gpt_job_status`）与最终成果验收（`git diff` / 测试）。
+- **GPT/Codex（重执行与复杂决策）**：大范围调研、多模块实现/重构、复杂排障与独立 Review。按完整目标整块派单，充分发挥 GPT 自主调研、决策与自测修复的主动性。
+- 默认不开启 `PreToolUse` 硬拦截；默认模型 `gpt-6.3-astra`、`effort="low"`，不限制模型版本，可按需切换或上调 `effort`。
 
-默认 `model` 与 `effort` 可在侧栏「策略设置」配置（初始默认 `default_model="gpt-6.3-astra"`、`default_effort="low"`、`quota_guard=0`）。不对模型版本设硬性限制，可自由选择其他模型；调用时省略或传 `"default"` 即采用配置默认档；复杂改造、疑难排障或深度审查时 AGY 仍可自行上调 `effort` 为 `medium` / `high` / `xhigh`。禁传密钥和 Token，未授权不得 SSH 或改生产库。
+## 工具速查
 
-| 工具 | 用法 |
+| 工具 | 用途 |
 |---|---|
-| `gpt_ask(cwd, prompt, scope?, acceptance?, allow_large_task?)` | 只读调研、调用链分析、方案对比、故障定位 |
-| `gpt_edit(cwd, prompt, scope?, acceptance?, allow_large_task?)` | 聚焦单一目标的实现、重构、补单测并自行跑通构建/测试（同仓并发设 `worktree=true`） |
-| `gpt_review(cwd, scope?, acceptance?, allow_large_task?)` | 独立只读审查（默认未提交变更，可指定 `base` / `commit` / `prompt`） |
-| `gpt_quota(force?)` | 查 5h/7d 剩余额度与重置券数量（默认读磁盘缓存，仅 `force=true` 时即时探测） |
-| `gpt_reset_quota(confirm?)` | 核销 1 张 Codex 额度重置券（Banked Reset），必须经用户确认并传 `confirm=true` |
-| `gemini_ask(prompt, files?, model?)` | 通过个人 Gemini API Key 直连调用，分流长文档/大文件分析并自动累计用量 |
-| `gpt_models()` | 检查本机 Codex CLI、登录态与可用模型 |
+| `gpt_ask(cwd, prompt)` | 只读调研、方案设计、故障定位 |
+| `gpt_edit(cwd, prompt, worktree?)` | 代码实现、重构、补测并自测修复（同仓并发写设 `worktree=true`） |
+| `gpt_review(cwd, base?, commit?, prompt?)` | 独立只读 Code Review |
+| `gpt_job_status(job_id?, wait_seconds?)` | 查单个任务进度，或无参列出活跃任务、`scope` 与 `output_file` |
+| `gpt_job_output(job_id, offset?, limit?)` | 分页读取已落盘完整输出 |
+| `gpt_job_cancel(job_id)` | 终止跑偏或卡住的任务 |
+| `gpt_quota(force?)` / `gpt_models()` | 查额度缓存（`force=true` 即时探测）与可用模型 |
+| `gemini_ask(prompt, files?, model?)` | 使用个人 Gemini API Key 处理长文档/大文件分析 |
 
-## 精细派单与三层代码级自动路由（v3.6.0 Hooks）
+## 并发护栏与进度恢复
 
-- **控制任务颗粒度**：每次派单聚焦单一明确目标，写清范围边界与验收标准；复杂大需求先拆成多个小而精的子任务，再并发（`wait_seconds=0`）或分阶段（`resume=thread_id`）推进。
-- **Gemini 严格管控单次任务颗粒度**：三个执行工具均支持 `scope`（范围边界）、`acceptance`（验收标准）、`allow_large_task`（显式允许大任务）参数。Gemini 应在派单时明确填写 `scope` / `acceptance`，优先拆分大任务；确需大任务时显式传 `allow_large_task=true`。
-- **颗粒度策略**：`granularity_mode` 支持 `warn` / `strict` / `off`，默认 `warn`；上限为 `max_prompt_chars=1800`、`max_subtasks_per_call=3`。`warn` 提示颗粒度问题，`strict` 严格拦截，`off` 关闭检查。Gemini 应依据提示收窄范围、补齐验收标准并拆单。
-- 插件通过 [hooks.json](../../hooks.json) 在代码层自动触发：
-  1. **`PreInvocation`（`gpt_preinvocation_hook.py`）**：存在活跃后台任务时提醒复用 `job_id`；仅当用户开启了自动拦截开关时才注入路由信号。
-  2. **`PreToolUse`（`gpt_pretool_hook.py`）**：默认全部放行（`enforce_codex_edit=false`、`enforce_codex_read=false`、`enforce_codex_cmd=false`），由 Gemini 自主判断是否调用 Codex；若用户在侧栏手动开启对应开关，则按配置对批量读码/改码/命令进行转派。
-  3. **`Stop`（`gpt_stop_hook.py`）**：工作区仍有活跃后台任务且未设置 `schedule` 时拦截提前结束并提醒继续巡检。
-
-## 额度缓存与用量管控（v3.1.0+）
-
-- **不反复拉取**：侧栏面板与 `gpt_quota` 默认读取 `<DATA_DIR>/quota_cache.json` 磁盘缓存；侧栏仅按设定的定时间隔（默认 **5 分钟**）在后台静默轮询一次，每次打开面板秒开缓存、不重复调用 Codex。
-- **用量统计与策略控制**：侧栏「用量统计与管控」展示今日任务数、今日输入/输出 Token 与累计任务数，可在面板内直接调整：
-  - `quota_poll_interval_s`（定时拉取周期：2~30 分钟）
-  - `soft_warn_percent`（低额度软预警，默认 20%，仅提示不拦截）
-  - `hard_stop_percent`（硬熔断，默认 0% 不限制）
-  - `auto_downgrade_effort`（低额度时将 `xhigh`/`high` 温和降一档）
-
-## 每 30 秒巡检进度直至完成
-
-三个执行工具默认 `timeout=0`（活动期间永不超时）、`idle_timeout=300`、`wait_seconds=30`、`check_interval=30`。worker 每 5 秒写心跳，空闲计时独立。
-
-1. 保存 `job_id`。收到 `STATUS: RUNNING` 就重复 `gpt_job_status(job_id, wait_seconds=30)`，直到返回结果或异常终态。
-2. 长任务改用宿主 `schedule(DurationSeconds=30, ...)`，唤醒后用 `gpt_job_status(job_id, wait_seconds=0)` 查看，仍运行就继续安排，终态停止调度。
-3. Stop hook 仅在 `NO_TOOL_CALL`、`fullyIdle` 为真、`executionNum < 12` 且同工作区仍有活跃 worker 时拦截并提醒继续巡检。
-4. 辅助面板 **AGY Codex** 每 3 秒刷新任务列表与事件流，支持一键停止与复制 `thread_id` / 完整输出。
-
-## 零丢失恢复
-
-MCP 断开后 worker 独立运行。先用 `gpt_job_status()` 找回任务，再用 `gpt_job_output(job_id, offset=0, limit=20000, include_events=true)` 分页读取落盘回复（`has_more` 为真时累加 `offset += returned_chars`）。中断或返工先核对工作区 diff，再传 `resume=thread_id` 原地续跑。
+- **防重复与并发管控**：服务端自动拦截重复任务（同 `prompt_hash` 或同 `resume`/`thread_id`）、同仓无 `worktree` 写冲突，以及超过 `max_concurrent_jobs`（默认 3）的并发派单。
+- **巡检与恢复**：RUNNING 时每 30 秒用 `gpt_job_status(job_id, wait_seconds=30)` 巡检（长任务用 `schedule`）；断线后先调 `gpt_job_status()` 找回，再用 `gpt_job_output()` 读结果或 `resume=thread_id` 原地续跑。
 
 ## CLI 回退
 

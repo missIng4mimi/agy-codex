@@ -357,7 +357,7 @@ DEFAULT_USAGE_CONFIG: dict[str, Any] = {
     "enforce_codex_cmd": False,
     "max_direct_reads": 0,
     "max_hotfix_chars": 12,
-    "granularity_mode": "warn",  # "off" | "warn" | "strict"
+    "granularity_mode": "off",  # "off" | "warn" | "strict"
     "max_prompt_chars": 1800,
     "max_subtasks_per_call": 3,
     "max_concurrent_jobs": 3,
@@ -416,7 +416,7 @@ def normalize_usage_config(raw: dict[str, Any] | None) -> dict[str, Any]:
         "max_direct_reads": _normalize_config_int(src.get("max_direct_reads"), 0, 0),
         "max_hotfix_chars": _normalize_config_int(src.get("max_hotfix_chars"), 12, 0),
         "granularity_mode": src.get("granularity_mode")
-        if src.get("granularity_mode") in ("off", "warn", "strict") else "warn",
+        if src.get("granularity_mode") in ("off", "warn", "strict") else "off",
         "max_prompt_chars": _normalize_config_int(src.get("max_prompt_chars"), 1800, 1),
         "max_subtasks_per_call": _normalize_config_int(src.get("max_subtasks_per_call"), 3, 1),
         "max_concurrent_jobs": _clamp_num(src.get("max_concurrent_jobs"), 3, 1, 10),
