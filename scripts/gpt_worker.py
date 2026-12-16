@@ -8,7 +8,6 @@ hanging, and supports ask (read-only), edit (workspace-write), review, and resum
 from __future__ import annotations
 
 import argparse
-import gpt_job_store as store
 import collections
 import glob
 import json
@@ -25,6 +24,11 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
+
+if __package__:
+    from . import gpt_job_store as store
+else:
+    import gpt_job_store as store
 
 _CODEX_BINARY_CACHE: str | None = None
 _CODEX_CACHE_LOCK = threading.Lock()
@@ -120,7 +124,7 @@ def list_cached_models() -> list[str]:
                 slug = item.get("slug") or item.get("id")
                 if isinstance(slug, str) and slug:
                     out.append(slug)
-        return out
+        return store.filter_allowed_models(out)
     except Exception:
         return []
 

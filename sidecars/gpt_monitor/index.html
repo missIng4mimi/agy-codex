@@ -958,7 +958,7 @@
           <div class="ctrl-item">
             <label for="cfgModel">默认模型</label>
             <select id="cfgModel" title="未显式指定模型时使用的默认 Codex 模型">
-              <option value="gpt-6-astra">gpt-6-astra</option>
+              <option value="gpt-6.3-astra">gpt-6.3-astra</option>
             </select>
           </div>
           <div class="ctrl-item">
@@ -1139,9 +1139,9 @@
     quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0,
     auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true,
     enforce_codex_cmd: true, max_direct_reads: 1,
-    default_model: 'gpt-6-astra', default_effort: 'low',
+    default_model: 'gpt-6.3-astra', default_effort: 'low',
   };
-  let availableModels = ['gpt-6-astra'];
+  let availableModels = ['gpt-6.3-astra'];
   let statsScope = 'all';
 
   function esc(s) {
@@ -1745,7 +1745,7 @@
 
   function applySettingsUI(cfg) {
     usageCfg = cfg;
-    populateModelOptions(availableModels, cfg.default_model || 'gpt-6-astra');
+    populateModelOptions(availableModels, cfg.default_model || 'gpt-6.3-astra');
     const effSel = $('cfgEffort');
     if (effSel) effSel.value = cfg.default_effort || 'low';
     const iv = String(cfg.quota_poll_interval_s || 300);
@@ -1764,7 +1764,7 @@
     $('cfgEnforceRead').checked = cfg.enforce_codex_read !== false;
     if ($('cfgEnforceCmd')) $('cfgEnforceCmd').checked = cfg.enforce_codex_cmd !== false;
     $('cfgMaxReads').value = String(cfg.max_direct_reads ?? 1);
-    const modelTxt = `${cfg.default_model || 'gpt-6-astra'} (${cfg.default_effort || 'low'}+)`;
+    const modelTxt = `${cfg.default_model || 'gpt-6.3-astra'} (${cfg.default_effort || 'low'}+)`;
     const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
     const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
     const routeTxt = cfg.enforce_codex_edit !== false ? ' · 自动改码GPT' : ' · 手动改码';

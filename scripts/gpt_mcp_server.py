@@ -313,7 +313,7 @@ def _handle_models() -> dict[str, Any]:
     auth_ok = auth_file.is_file()
     compact: dict[str, Any] = {
         "ok": codex_found and auth_ok,
-        "models": gpt_worker.list_cached_models(),
+        "models": store.filter_allowed_models(gpt_worker.list_cached_models()),
     }
     if not codex_found:
         compact["codex_found"] = False
@@ -331,10 +331,13 @@ def resolve_model_and_effort(
     cached_quota: dict[str, Any] | None = None,
 ) -> tuple[str, str]:
     """Resolve model and effort using configured defaults while allowing higher AGY effort."""
+    cfg_model = str(cfg.get("default_model") or store.DEFAULT_MODEL).strip()
+    if not store.is_allowed_model(cfg_model):
+        cfg_model = store.DEFAULT_MODEL
+
+    model = cfg_model
     raw_model = str(arguments.get("model") or "").strip()
-    if not raw_model or raw_model.lower() == "default":
-        model = str(cfg.get("default_model") or store.DEFAULT_MODEL).strip() or store.DEFAULT_MODEL
-    else:
+    if raw_model and raw_model.lower() != "default" and store.is_allowed_model(raw_model):
         model = raw_model
 
     cfg_effort = str(cfg.get("default_effort") or store.DEFAULT_EFFORT).strip().lower()

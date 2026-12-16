@@ -265,7 +265,7 @@ def prune_old_jobs(max_keep: int = 100) -> None:
             shutil.rmtree(directory, ignore_errors=True)
 
 
-DEFAULT_MODEL = "gpt-6-astra"
+DEFAULT_MODEL = "gpt-6.3-astra"
 DEFAULT_EFFORT = "low"
 VALID_EFFORTS = ("low", "medium", "high", "xhigh")
 
@@ -293,12 +293,30 @@ def _clamp_num(raw: Any, default: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, int(raw)))
 
 
-def _normalize_model(raw: Any) -> str:
-    if isinstance(raw, str):
-        val = raw.strip()
-        if val and val.lower() != "default":
-            return val
-    return DEFAULT_MODEL
+def is_allowed_model(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    m = re.fullmatch(r"^gpt-(\d+)(?:\.(\d+))?(?:-([a-z0-9._-]+))?$",
+                     value.strip(), re.IGNORECASE)
+    if not m:
+        return False
+    try:
+        major = int(m.group(1))
+        minor = int(m.group(2) or 0)
+    except ValueError:
+        return False
+    tier = (m.group(3) or "").lower()
+    return (major, minor) > (6, 3) or (
+        (major, minor) == (6, 3) and tier in {"astra", "pro", "ultra", "max"}
+    )
+
+
+def filter_allowed_models(models: list[str]) -> list[str]:
+    return list(dict.fromkeys(m for m in models if is_allowed_model(m))) or [DEFAULT_MODEL]
+
+
+def _normalize_model(value: Any) -> str:
+    return value.strip() if is_allowed_model(value) else DEFAULT_MODEL
 
 
 def _normalize_effort(raw: Any) -> str:

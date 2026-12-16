@@ -21,10 +21,10 @@ const active = s => ['running', 'pending'].includes(s.status);
 const file = (path, contentType) => async () => new Response(await readFile(join(here, path), 'utf8'),
   { contentType, headers: { 'Cache-Control': 'no-store' } });
 
-const DEFAULT_MODEL = 'gpt-6-astra';
+const DEFAULT_MODEL = 'gpt-6.3-astra';
 const DEFAULT_EFFORT = 'low';
 const VALID_EFFORTS = new Set(['low', 'medium', 'high', 'xhigh']);
-const FALLBACK_MODELS = ['gpt-6-astra', 'gpt-reserve', 'gpt-5.6-sol', 'gpt-5.6-terra'];
+const FALLBACK_MODELS = ['gpt-6.3-astra'];
 
 const DEFAULT_CONFIG = {
   quota_poll_interval_s: 300,
@@ -44,12 +44,23 @@ function clampInt(raw, def, min, max) {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : def;
 }
 
-function normalizeModel(raw) {
-  if (typeof raw === 'string') {
-    const val = raw.trim();
-    if (val && val.toLowerCase() !== 'default') return val;
+function isAllowedModel(slug) {
+  if (typeof slug !== 'string') return false;
+  const m = slug.trim().match(/^gpt-(\d+)(?:\.(\d+))?(?:-([a-z0-9._-]+))?$/i);
+  if (!m) return false;
+  const major = Number(m[1]);
+  const minor = Number(m[2] || 0);
+  const tier = (m[3] || '').toLowerCase();
+  if (major > 6 || (major === 6 && minor > 3)) return true;
+  if (major === 6 && minor === 3) {
+    return ['astra', 'pro', 'ultra', 'max'].includes(tier);
   }
-  return DEFAULT_MODEL;
+  return false;
+}
+
+function normalizeModel(v) {
+  if (!isAllowedModel(v)) return DEFAULT_MODEL;
+  return String(v).trim();
 }
 
 function normalizeEffort(raw) {
@@ -288,8 +299,9 @@ app.api('/api/models', async () => {
   const models = [];
   for (const item of items) {
     if (item && typeof item === 'object') {
-      const slug = item.slug || item.id;
-      if (typeof slug === 'string' && slug && !models.includes(slug)) models.push(slug);
+      if (!isAllowedModel(item.slug)) continue;
+      const slug = item.slug.trim();
+      if (!models.includes(slug)) models.push(slug);
     }
   }
   return { models: models.length ? models : FALLBACK_MODELS };
