@@ -88,9 +88,10 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
             {
                 "systemMessage": {
                     "systemMessage": (
-                        "[AGY Codex] 涉及代码调研、实现、重构、排障或 Review 时，可按需使用 "
-                        f"gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
-                        "支持 wait_seconds=0 并发与 resume=thread_id 续跑）；是否拆分子任务由 AI 根据任务复杂度自主判断。"
+                        "[AGY Codex] 涉及代码调研、实现、重构、排障或 Review 时，优先使用极速 HTTP 通道 "
+                        f"gpt_api_agent(cwd, prompt, mode='ask'|'edit') 或并发通道 gpt_api_swarm(cwd, tasks=[...])"
+                        f"（默认模型={def_model}，默认思考={def_effort}）；仅超长程重构/需持久化 thread_id 续跑/"
+                        "独立 Git Review 时再使用 gpt_ask / gpt_edit / gpt_review；是否拆分子任务由 AI 根据任务复杂度自主判断。"
                     )
                 }
             }

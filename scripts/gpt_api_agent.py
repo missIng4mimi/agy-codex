@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import suppress
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +65,47 @@ def save_api_config(raw: dict[str, Any] | None) -> dict[str, Any]:
     cfg = _normalize_config(raw)
     store.atomic_write_json(get_api_config_path(), cfg)
     return cfg
+
+
+def get_api_usage_path() -> Path:
+    return store.get_data_dir() / "gpt_api_usage.jsonl"
+
+
+def _append_api_usage(
+    *,
+    model: str,
+    mode: str,
+    ok: bool,
+    turns: int,
+    tool_calls: int,
+    input_tokens: int,
+    output_tokens: int,
+    latency_ms: int,
+    prompt: str = "",
+    error: str = "",
+) -> None:
+    now = time.time()
+    rec: dict[str, Any] = {
+        "ts": round(now, 3),
+        "date": datetime.fromtimestamp(now).strftime("%Y-%m-%d"),
+        "model": model,
+        "mode": mode,
+        "ok": bool(ok),
+        "turns": int(turns),
+        "tool_calls": int(tool_calls),
+        "input_tokens": int(input_tokens),
+        "output_tokens": int(output_tokens),
+        "total_tokens": int(input_tokens) + int(output_tokens),
+        "latency_ms": max(0, int(latency_ms)),
+        "prompt_preview": " ".join((prompt or "").split())[:120],
+    }
+    if error:
+        rec["error"] = error[:240]
+    path = get_api_usage_path()
+    with suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def _resolve_in_cwd(cwd: Path, rel_or_abs: str) -> Path:
@@ -451,6 +493,18 @@ def run_agent(
                     "output": res_str,
                 })
 
+        latency_ms = int((time.monotonic() - t0) * 1000)
+        _append_api_usage(
+            model=eff_model,
+            mode=eff_mode,
+            ok=True,
+            turns=turns_used,
+            tool_calls=tool_calls_count,
+            input_tokens=total_in,
+            output_tokens=total_out,
+            latency_ms=latency_ms,
+            prompt=prompt,
+        )
         return {
             "ok": True,
             "model": eff_model,
@@ -460,9 +514,22 @@ def run_agent(
             "tool_calls": tool_calls_count,
             "modified_files": modified_files,
             "usage": {"input_tokens": total_in, "output_tokens": total_out},
-            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "latency_ms": latency_ms,
         }
     except Exception as exc:
+        latency_ms = int((time.monotonic() - t0) * 1000)
+        _append_api_usage(
+            model=eff_model,
+            mode=eff_mode,
+            ok=False,
+            turns=turns_used,
+            tool_calls=tool_calls_count,
+            input_tokens=total_in,
+            output_tokens=total_out,
+            latency_ms=latency_ms,
+            prompt=prompt,
+            error=str(exc),
+        )
         return {
             "ok": False,
             "model": eff_model,
@@ -472,7 +539,7 @@ def run_agent(
             "tool_calls": tool_calls_count,
             "modified_files": modified_files,
             "usage": {"input_tokens": total_in, "output_tokens": total_out},
-            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "latency_ms": latency_ms,
         }
 
 

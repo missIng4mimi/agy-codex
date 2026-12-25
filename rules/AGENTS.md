@@ -1,9 +1,9 @@
 # AGY Codex v3.6.0
 
-- **Orchestrator 自主调度（无需用户指定工具）**：主 Agent 作为总控，按任务特征自动选择执行通道：
-  - **快速读码 / 单模块修改与自测** → 自动调 `gpt_api_agent(cwd, prompt, mode="ask"|"edit")`（HTTP Responses API，秒级启动，无 CLI 冷启动开销）。
-  - **多模块并行调研 / 多视角审查 / 互不重叠文件并发修改（类 `/swarm`）** → 自动调 `gpt_api_swarm(cwd, tasks=[...])` 并发拉起多路子 Agent 并聚合验收；并发 `edit` 必须按文件或模块切分所有权，严禁多路写同一文件。
-  - **超长程重构 / 需持久化 `thread_id` 续跑 / 独立 Git Review** → 自动调 `gpt_edit` / `gpt_ask` / `gpt_review`（支持 `wait_seconds=0` 并发或 `resume=thread_id` 多轮推进）。
+- **Orchestrator 自主调度（默认首选 HTTP API Agent/Swarm，无需用户指定）**：主 Agent 作为总控，按任务特征自动选择执行通道：
+  - **默认首选 · 快速读码 / 单模块修改与自测** → 自动调 `gpt_api_agent(cwd, prompt, mode="ask"|"edit")`（HTTP Responses API，秒级启动，无 CLI 冷启动开销）。
+  - **默认首选 · 多模块并行调研 / 多视角审查 / 互不重叠文件并发修改（类 `/swarm`）** → 自动调 `gpt_api_swarm(cwd, tasks=[...])` 并发拉起多路子 Agent 并聚合验收；并发 `edit` 必须按文件或模块切分所有权，严禁多路写同一文件。
+  - **备选（仅超长程重构 / 需持久化 `thread_id` 续跑 / 独立 Git Review）** → 才使用 `gpt_edit` / `gpt_ask` / `gpt_review`。
   - **长文档 / 大文件分析** → 自动调 `gemini_ask`。
   - **Gemini 负责**：日常沟通、需求拆解、局部小改动、命令验收、进度管理（`gpt_job_status`）以及最终核对 `git diff` 与测试结果。
   - **默认不硬拦截（`enforce_codex_edit=false`）**：Gemini 可自由读文件、跑命令与处理小改动；如需强制将代码修改路由到 Codex，可在侧栏「策略设置」中按需开启。

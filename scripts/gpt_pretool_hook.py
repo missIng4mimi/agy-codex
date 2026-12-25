@@ -106,7 +106,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                 "decision": "deny",
                 "reason": (
                     "[AGY Codex 自动路由] 检测到通过 run_command 搜索或读取代码文件。"
-                    "请改用 gpt_ask(cwd=..., prompt=...) 让 Codex 一次性完成代码检索与分析。"
+                    "请优先改用 gpt_api_agent(cwd=..., prompt=..., mode=\"ask\") 或 gpt_api_swarm(...) 极速完成代码检索与分析（长程任务可用 gpt_ask）。"
                 ),
             }
         if CMD_DEV_PATTERN.search(cmd):
@@ -114,7 +114,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                 "decision": "deny",
                 "reason": (
                     "[AGY Codex 自动路由] 检测到通过 run_command 执行测试/构建/检查或内联脚本。"
-                    "请优先通过 gpt_edit 或 gpt_ask 派给 Codex 执行并自测修复。"
+                    "请优先通过 gpt_api_agent(cwd=..., prompt=..., mode=\"edit\") 或 gpt_api_swarm(...) 执行并自测修复（长程任务可用 gpt_edit）。"
                 ),
             }
         return {"decision": "allow"}
@@ -141,7 +141,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
             return {"decision": "allow"}
         return {
             "decision": "deny",
-            "reason": "[AGY Codex 自动路由] 请使用 gpt_ask(cwd=..., prompt=...) 派给 Codex 完成源码检索。",
+            "reason": "[AGY Codex 自动路由] 请优先使用 gpt_api_agent(cwd=..., prompt=..., mode=\"ask\") 或 gpt_api_swarm(...) 完成源码检索（备选 gpt_ask）。",
         }
 
     if not path_str:
@@ -166,8 +166,8 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
                 "decision": "deny",
                 "reason": (
                     f"[AGY Codex 自动路由] 本轮已直接读取 {count} 个源码文件（上限 {limit} 个），"
-                    "禁止继续批量 read_file！请立即调用 gpt_ask(cwd=..., prompt=...) "
-                    "让 Codex 一次性完成读仓调研并返回精炼结论。"
+                    "禁止继续批量 read_file！请立即调用 gpt_api_agent(cwd=..., prompt=..., mode=\"ask\") 或 gpt_api_swarm(...) "
+                    "一次性完成读仓调研并返回精炼结论（备选 gpt_ask）。"
                 ),
             }
         return {"decision": "allow"}
@@ -183,7 +183,7 @@ def decide(payload: dict[str, Any]) -> dict[str, str]:
         "decision": "deny",
         "reason": (
             f"[AGY Codex 自动路由] 检测到直接修改代码文件 ({filename})。"
-            "请改用 MCP 工具 gpt_edit(cwd=..., prompt=...) 派给 Codex 执行编码与自测；"
+            "请优先改用 MCP 工具 gpt_api_agent(cwd=..., prompt=..., mode=\"edit\") 或 gpt_api_swarm(...) 执行编码与自测（超长程备选 gpt_edit）；"
             "如需临时关闭，可在 AGY Codex 侧栏「策略设置」中关闭「代码自动路由」。"
         ),
     }

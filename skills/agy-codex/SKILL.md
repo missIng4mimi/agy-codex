@@ -5,13 +5,13 @@ description: 使用 AGY Codex MCP 或本机 Codex CLI 完成大型代码实现�
 
 # AGY Codex v3.6.0
 
-## Orchestrator 自主调度原则
+## Orchestrator 自主调度原则（默认首选 HTTP API 通道）
 
 主 Agent 作为总控，根据任务复杂度与并行度自主选择最优执行通道（无需用户手动指定）：
 
-- **快速读码 / 单模块修改与自测** → `gpt_api_agent(cwd, prompt, mode="ask"|"edit")`（HTTP Responses API，秒级响应）。
-- **多模块并行调研 / 多视角审查 / 互不重叠文件并发修改（类 `/swarm`）** → `gpt_api_swarm(cwd, tasks=[...])` 并发调度多路子 Agent 并聚合结果（并发 `edit` 须切分文件所有权）。
-- **超长程重构 / 需持久化 `thread_id` 续跑 / 独立 Git Review** → `gpt_edit` / `gpt_ask` / `gpt_review`。
+- **默认首选 · 快速读码 / 单模块修改与自测** → `gpt_api_agent(cwd, prompt, mode="ask"|"edit")`（HTTP Responses API，秒级响应）。
+- **默认首选 · 多模块并行调研 / 多视角审查 / 互不重叠文件并发修改（类 `/swarm`）** → `gpt_api_swarm(cwd, tasks=[...])` 并发调度多路子 Agent 并聚合结果（并发 `edit` 须切分文件所有权）。
+- **备选（仅超长程重构 / 需持久化 `thread_id` 续跑 / 独立 Git Review）** → `gpt_edit` / `gpt_ask` / `gpt_review`。
 - **长文档 / 大文件分析** → `gemini_ask`。
 - **Gemini 统筹验收**：负责需求拆解、局部小改、进度巡检（`gpt_job_status`）以及最终核对 `git diff` 与测试。
 - 默认关闭强制自动路由（`enforce_codex_edit=false`），默认模型 `gpt-6.3-astra`、`effort="low"`。
