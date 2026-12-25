@@ -1,5 +1,17 @@
 {
   "gpt-running-job-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "call_mcp_tool|.*gpt_(ask|edit|review|job_status)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python scripts/gpt_stop_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "type": "command",

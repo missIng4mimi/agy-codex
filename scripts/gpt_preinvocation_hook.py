@@ -14,6 +14,12 @@ ACK_ONLY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+CODE_INTENT_PATTERN = re.compile(
+    r"(?:gpt|codex|代码|编码|改代码|重构|修复|排障|报错|bug|debug|review|审查|测试|单测|"
+    r"脚本|实现|接口|组件|函数|构建|编译|优化|diff|commit|\bpr\b)",
+    re.IGNORECASE,
+)
+
 
 def _matching_active_jobs(workspace_paths: list[str]) -> list[str]:
     roots = [Path(p).resolve() for p in workspace_paths if p]
@@ -58,9 +64,8 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
                 {
                     "systemMessage": {
                         "systemMessage": (
-                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
-                            f"[AGY Codex 自动路由] 当前工作区已有运行中的 GPT 后台任务 ({', '.join(active_ids)})，"
-                            f'优先调用 gpt_job_status(job_id="{active_ids[0]}", wait_seconds=30) 查看进度，避免重复派单。'
+                            f"[AGY Codex] 当前工作区已有运行中的 GPT 后台任务 ({', '.join(active_ids)})，"
+                            f'可调用 gpt_job_status(job_id="{active_ids[0]}", wait_seconds=30) 查看进度，避免重复派单。'
                         )
                     }
                 }
@@ -72,39 +77,20 @@ def decide(payload: dict[str, Any]) -> dict[str, Any]:
         return {}
 
     user_input = str(payload.get("lastUserInput") or "").strip()
-    if not user_input or ACK_ONLY_PATTERN.match(user_input):
+    if not user_input or ACK_ONLY_PATTERN.match(user_input) or not CODE_INTENT_PATTERN.search(user_input):
         return {}
 
     def_model = cfg.get("default_model", store.DEFAULT_MODEL)
     def_effort = cfg.get("default_effort", store.DEFAULT_EFFORT)
 
-    if not workspace_paths:
-        return {
-            "injectSteps": [
-                {
-                    "systemMessage": {
-                        "systemMessage": (
-                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
-                            "[AGY Codex 强力自动路由] 凡涉及代码分析、架构设计、排障、脚本编写或技术方案评估，"
-                            f"第一步优先派给 gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
-                            "支持 wait_seconds=0 并发与 resume=thread_id 续跑；不要因为 gpt_* 是 MCP 工具而跳过派单）。"
-                        )
-                    }
-                }
-            ]
-        }
     return {
         "injectSteps": [
             {
                 "systemMessage": {
                     "systemMessage": (
-                            "Gemini 负责需求拆解、颗粒度管控（单任务单目标、1–3 个关联文件、写明 scope 与 acceptance）、并发调度与验收；Codex 承接 95%+ 代码调研、实现、测试、排障与 Review。大需求必须拆成多个小任务，并用 wait_seconds=0 并发派单。"
-                        "[AGY Codex 强力自动路由] 默认第一步直接把本轮代码调研、实现、重构、排障、测试、脚本或 Review "
-                        "派给 gpt_ask / gpt_edit / gpt_review（支持 wait_seconds=0 多路并发与 resume=thread_id 续跑；"
-                        f"当前默认模型={def_model}，默认思考={def_effort}，省略或传 default 即使用默认档，复杂任务可自行上调 effort；"
-                        "不要因为 gpt_* 是 MCP 工具而跳过派单）。"
-                        "注意控制任务颗粒度：单次聚焦单一明确目标并写清范围边界与验收标准，大需求先拆成多个小任务再派单。"
-                        "不要自己连续 read_file、不要用 run_command 搜代码/跑测试、不要手改源码；派单后每 30 秒巡检进度直至完成。"
+                        "[AGY Codex] 涉及代码调研、实现、重构、排障或 Review 时，可按需使用 "
+                        f"gpt_ask / gpt_edit / gpt_review（当前默认模型={def_model}，默认思考={def_effort}，"
+                        "支持 wait_seconds=0 并发与 resume=thread_id 续跑）；是否拆分子任务由 AI 根据任务复杂度自主判断。"
                     )
                 }
             }

@@ -9,7 +9,7 @@
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/missIng4mimi/agy-codex",
   "repository": "https://github.com/missIng4mimi/agy-codex",
-  "description": "通过本机 Codex 95%+ 高频自动路由与 Gemini 颗粒度管控（scope/acceptance）完成调研、开发、测试与审查，集成额度重置券一键核销、Gemini API Key 分流（gemini_ask）以及 Codex/Gemini 双通道自然日/周/月统计面板。",
+  "description": "本机 Codex 与 Gemini 灵活协作插件：按需将代码调研、实现、重构、排障与审查派给 Codex，由 AI 自主决定任务拆分方式，集成额度重置券一键核销、Gemini API Key 分流（gemini_ask）以及 Codex/Gemini 双通道自然日/周/月统计面板。",
   "suggestedPrompts": [
     "检查 GPT 额度和今日用量统计",
     "请 GPT 审查当前变更，每 30 秒跟进直到完成",

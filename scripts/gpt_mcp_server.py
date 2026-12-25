@@ -21,6 +21,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import gpt_job_store as store
 import gpt_worker
 import gemini_key_client  # noqa: E402
+import gpt_api_agent  # noqa: E402
 
 SERVER_NAME = "agy-codex"
 SERVER_VERSION = "3.1.0"
@@ -95,6 +96,39 @@ TOOLS = [
               "system_instruction": dict(type="string", description="Optional system instruction"),
               "temperature": dict(type="number", minimum=0, maximum=2),
           }, "prompt"),
+    _tool("gpt_api_agent", "Run fast HTTP Responses API coding agent directly (read/search/edit/write/run_command) without Codex CLI startup overhead.",
+          {
+              "cwd": dict(type="string", description="Absolute working directory"),
+              "prompt": dict(type="string", description="Task prompt for the coding agent"),
+              "mode": dict(type="string", enum=["ask", "edit"], default="ask",
+                           description="'ask' for read-only inspection, 'edit' for file edits and commands"),
+              "model": dict(type="string", description="Optional model override (default from gpt_api_config.json)"),
+              "max_turns": dict(type="integer", minimum=1, maximum=30, default=15,
+                                description="Max tool-calling turns (1..30, default 15)"),
+          }, "cwd", "prompt"),
+    _tool("gpt_api_swarm", "Spawn multiple parallel HTTP Responses API coding agents (like /swarm) for concurrent research, review, or non-overlapping file edits.",
+          {
+              "cwd": dict(type="string", description="Default absolute working directory"),
+              "tasks": dict(
+                  type="array",
+                  minItems=1,
+                  maxItems=8,
+                  description="List of independent worker tasks to run in parallel",
+                  items=dict(
+                      type="object",
+                      properties=dict(
+                          role=dict(type="string", description="Short worker role name"),
+                          prompt=dict(type="string", description="Task prompt and ownership boundaries"),
+                          mode=dict(type="string", enum=["ask", "edit"], default="ask"),
+                          model=dict(type="string", description="Optional model override"),
+                          max_turns=dict(type="integer", minimum=1, maximum=30),
+                          cwd=dict(type="string", description="Optional per-task working directory"),
+                      ),
+                      required=["role", "prompt"],
+                      additionalProperties=False,
+                  ),
+              ),
+          }, "cwd", "tasks"),
 ]
 
 
@@ -615,6 +649,49 @@ def _handle_tool_call(
         header = f"[Gemini API Key | {res.get('model')} | in={u.get('input_tokens', 0)} out={u.get('output_tokens', 0)}]"
         warn = f"\nWarnings: {'; '.join(res['warnings'])}" if res.get("warnings") else ""
         return _text_result(f"{header}{warn}\n\n{res.get('text', '')}", is_error=False)
+    if name == "gpt_api_agent":
+        res = gpt_api_agent.run_agent(
+            cwd=str(arguments.get("cwd") or ""),
+            prompt=str(arguments.get("prompt") or ""),
+            mode=str(arguments.get("mode") or "ask"),
+            model=str(arguments.get("model") or "").strip() or None,
+            max_turns=arguments.get("max_turns") if isinstance(arguments.get("max_turns"), int) else None,
+        )
+        if not res.get("ok"):
+            return _text_result(f"ERROR: {res.get('error', 'gpt_api_agent 调用失败')}", is_error=True)
+        u = res.get("usage") or {}
+        header = (
+            f"[GPT API Agent | {res.get('model')} | mode={res.get('mode')} | "
+            f"turns={res.get('turns')} | tools={res.get('tool_calls')} | {res.get('latency_ms', 0)}ms | "
+            f"in={u.get('input_tokens', 0)} out={u.get('output_tokens', 0)}]"
+        )
+        mods = f"\nModified: {', '.join(res['modified_files'])}" if res.get("modified_files") else ""
+        return _text_result(f"{header}{mods}\n\n{res.get('text', '')}", is_error=False)
+    if name == "gpt_api_swarm":
+        raw_tasks = arguments.get("tasks")
+        tasks = [t for t in raw_tasks if isinstance(t, dict)] if isinstance(raw_tasks, list) else []
+        res = gpt_api_agent.run_swarm(cwd=str(arguments.get("cwd") or ""), tasks=tasks)
+        if "error" in res and not res.get("results"):
+            return _text_result(f"ERROR: {res['error']}", is_error=True)
+        u = res.get("usage") or {}
+        lines = [
+            f"[GPT API Swarm | tasks={res.get('succeeded', 0)}/{res.get('total_tasks', 0)} ok | "
+            f"{res.get('latency_ms', 0)}ms | in={u.get('input_tokens', 0)} out={u.get('output_tokens', 0)}]"
+        ]
+        if res.get("modified_files"):
+            lines.append(f"Modified: {', '.join(res['modified_files'])}")
+        for item in res.get("results") or []:
+            iu = item.get("usage") or {}
+            status = "OK" if item.get("ok") else f"ERR: {item.get('error', 'failed')}"
+            lines.append(
+                f"\n### [{item.get('role')}] ({status} | {item.get('mode', 'ask')} | "
+                f"turns={item.get('turns', 0)} | tools={item.get('tool_calls', 0)} | "
+                f"{item.get('latency_ms', 0)}ms | in={iu.get('input_tokens', 0)} out={iu.get('output_tokens', 0)})"
+            )
+            if item.get("modified_files"):
+                lines.append(f"Modified: {', '.join(item['modified_files'])}")
+            lines.append(item.get("text") or item.get("error") or "")
+        return _text_result("\n".join(lines), is_error=not res.get("ok"))
     raise KeyError(f"Unknown tool: {name}")
 
 

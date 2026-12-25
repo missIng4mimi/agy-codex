@@ -30,9 +30,10 @@ class TestDefaultModelAndEffort(unittest.TestCase):
         cfg_default = store.normalize_usage_config(None)
         self.assertEqual(cfg_default["default_model"], "gpt-6.3-astra")
         self.assertEqual(cfg_default["default_effort"], "low")
-        self.assertTrue(cfg_default["enforce_codex_edit"])
+        self.assertFalse(cfg_default["enforce_codex_edit"])
         self.assertFalse(cfg_default["enforce_codex_read"])
         self.assertFalse(cfg_default["enforce_codex_cmd"])
+        self.assertEqual(cfg_default["max_hotfix_chars"], 200)
 
         cfg_invalid = store.normalize_usage_config({
             "default_model": "   ",

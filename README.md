@@ -17,6 +17,8 @@
   - 侧栏新增顶部 **「监控 / 统计」** 页签切换，统计页独立展示 **Codex (GPT)** 与 **Gemini API Key** 两份完整统计（当日 / 当周自然周 / 当月自然月 + 本月每日明细，支持双份总览与单通道筛选）。
   - 接入 Codex 官方 `account/rateLimitResetCredit/consume` 协议，新增 `gpt_reset_quota(confirm=true)` 与侧栏醒目「使用重置券」高亮按钮。
   - 强化精细派单与全链路自动路由：新增 `run_command` 搜代码/跑测拦截、收紧直读上限为 1 与单行热修为 <=20 字。
+- **内置 `huddle` 多 Agent 协作 Skill**：集成 `DevriesL/huddle` (v2.3.1) Skill 文档、默认配置及跨平台一键安装脚本（`skills/huddle/install_huddle.py`），支持在 `herdr-app` / `herdr` 中进行跨项目 Agent 对话与跨 CLI 子 Agent 调度。
+- **内置 `brood` Codex 子 Agent 编排 Skill**：集成 `DevriesL/brood`（`skills/brood/`，同步至 `~/.codex/skills/brood/`），优化 Codex Ultra 模式下的 Subagent 调度，减少冗余 Fork 额度消耗并提升长会话产出质量。
 
 - **Codex GUI 级分步实时流式渲染（v3.4.0）**：
   - `gpt_worker.py` 完整落盘每一步结构化事件（思考过程、终端命令 + 退出码 + 控制台完整输出、文件增删改、Markdown 回复气泡、网络重连状态）。
@@ -59,7 +61,10 @@ agy-codex/
 ├── hooks.json                  # PreToolUse / PreInvocation / Stop 三层 Hook 配置
 ├── assets/logo.svg             # 插件矢量图标
 ├── rules/AGENTS.md             # Codex-First 高频主动调度与 30s 巡检规则
-├── skills/agy-codex/SKILL.md   # 完整调度工作流与 CLI 回退指南
+├── skills/
+│   ├── agy-codex/SKILL.md      # 完整调度工作流与 CLI 回退指南
+│   ├── brood/                  # 内置 brood Codex 子 Agent 编排提效 Skill
+│   └── huddle/                 # 内置 huddle 多 Agent 协作 Skill 与一键安装脚本
 ├── scripts/
 │   ├── gpt_job_store.py        # 磁盘状态、额度缓存、用量配置与分页输出读取
 │   ├── gpt_worker.py           # 独立 Worker 与断点续跑封装

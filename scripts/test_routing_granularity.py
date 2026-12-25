@@ -45,19 +45,26 @@ class TestPretoolRouting(IsolatedUsageConfig):
 
     def assertDenied(self, result):
         self.assertEqual(result["decision"], "deny")
-        self.assertIn("scope", result["reason"])
-        self.assertIn("acceptance", result["reason"])
+        self.assertIn("[AGY Codex 自动路由]", result["reason"])
+        self.assertNotIn("1–3 个关联文件", result["reason"])
 
-    def test_default_config_routes_edits_and_injects_guidance(self):
+    def test_default_config_allows_gemini_edits_and_injects_light_guidance_on_code_intent(self):
         store.save_usage_config({})
-        self.assertTrue(store.load_usage_config()["enforce_codex_edit"])
+        cfg = store.load_usage_config()
+        self.assertFalse(cfg["enforce_codex_edit"])
+        self.assertEqual(cfg["max_hotfix_chars"], 200)
         self.assertEqual(self.decide("read_file", Path="project/src/main.py"), {"decision": "allow"})
         self.assertEqual(self.decide("run_command", CommandLine="pytest"), {"decision": "allow"})
-        self.assertDenied(self.decide("edit_file", Path="project/src/main.py", Target="a\nb", Replacement="c\nd"))
+        self.assertEqual(
+            self.decide("edit_file", Path="project/src/main.py", Target="a\nb", Replacement="c\nd"),
+            {"decision": "allow"},
+        )
         result = invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]})
         message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
-        for expected in ("Gemini", "Codex", "gpt_ask", "gpt_edit", "gpt_review"):
+        for expected in ("gpt_ask", "gpt_edit", "gpt_review", "自主判断"):
             self.assertIn(expected, message)
+        for unexpected in ("95%+", "颗粒度", "1–3 个关联文件", "必须先切分"):
+            self.assertNotIn(unexpected, message)
 
     def test_preinvocation_still_injects_guidance_when_enforce_flags_all_false(self):
         store.save_usage_config({
@@ -67,7 +74,7 @@ class TestPretoolRouting(IsolatedUsageConfig):
         })
         result = invocation.decide({"lastUserInput": "帮我重构这个模块", "workspacePaths": [str(self.root)]})
         message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
-        for expected in ("Gemini", "Codex", "gpt_ask", "gpt_edit", "gpt_review"):
+        for expected in ("gpt_ask", "gpt_edit", "gpt_review", "自主判断"):
             self.assertIn(expected, message)
 
     def test_first_source_read_is_denied(self):
@@ -119,18 +126,26 @@ class TestPretoolRouting(IsolatedUsageConfig):
 
 
 class TestPreinvocationRouting(IsolatedUsageConfig):
-    def test_continue_inputs_inject_routing_and_division_of_work(self):
-        for text in ("继续", "go on"):
+    def test_non_code_inputs_skip_injection(self):
+        for text in ("继续", "go on", "今天天气怎么样", "帮我总结一下这段话"):
             for workspaces in ([], [str(self.root)]):
                 with self.subTest(text=text, workspaces=workspaces):
-                    self.assertIsNone(invocation.ACK_ONLY_PATTERN.match(text))
+                    self.assertEqual(invocation.decide({
+                        "lastUserInput": text, "workspacePaths": workspaces,
+                    }), {})
+
+    def test_code_intent_inputs_inject_light_guidance(self):
+        for text in ("帮我重构这个模块", "查一下这个报错 bug", "请用 codex review 一下"):
+            for workspaces in ([], [str(self.root)]):
+                with self.subTest(text=text, workspaces=workspaces):
                     result = invocation.decide({
                         "lastUserInput": text, "workspacePaths": workspaces,
                     })
                     message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
-                    for expected in ("Gemini", "Codex", "95%+", "颗粒度", "scope",
-                                     "acceptance", "gpt_ask", "gpt_edit", "gpt_review"):
+                    for expected in ("gpt_ask", "gpt_edit", "gpt_review", "自主判断"):
                         self.assertIn(expected, message)
+                    for unexpected in ("95%+", "颗粒度", "scope", "acceptance", "不要自己连续"):
+                        self.assertNotIn(unexpected, message)
 
     def test_acknowledgements_still_skip_injection(self):
         for text in ("好的", "ok", " OK! "):

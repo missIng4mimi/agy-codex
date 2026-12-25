@@ -1,0 +1,7 @@
+interface:
+  display_name: "Brood"
+  short_description: "Context-efficient subagent orchestration, soft retirement, and compaction recovery"
+  default_prompt: "Use $brood to orchestrate subagents with bounded module ownership, deliberate fork_turns selection, soft retirement, and compaction-safe handoffs."
+
+policy:
+  allow_implicit_invocation: true

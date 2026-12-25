@@ -1137,8 +1137,8 @@
   const openStepKeys = new Set();
   let usageCfg = {
     quota_poll_interval_s: 300, soft_warn_percent: 20, hard_stop_percent: 0,
-    auto_downgrade_effort: false, enforce_codex_edit: true, enforce_codex_read: true,
-    enforce_codex_cmd: true, max_direct_reads: 1,
+    auto_downgrade_effort: false, enforce_codex_edit: false, enforce_codex_read: false,
+    enforce_codex_cmd: false, max_direct_reads: 1,
     default_model: 'gpt-6.3-astra', default_effort: 'low',
   };
   let availableModels = ['gpt-6.3-astra'];
@@ -1760,16 +1760,16 @@
     $('cfgSoft').value = String(cfg.soft_warn_percent ?? 20);
     $('cfgHard').value = String(cfg.hard_stop_percent ?? 0);
     $('cfgDowngrade').checked = Boolean(cfg.auto_downgrade_effort);
-    $('cfgEnforce').checked = cfg.enforce_codex_edit !== false;
-    $('cfgEnforceRead').checked = cfg.enforce_codex_read !== false;
-    if ($('cfgEnforceCmd')) $('cfgEnforceCmd').checked = cfg.enforce_codex_cmd !== false;
+    $('cfgEnforce').checked = Boolean(cfg.enforce_codex_edit);
+    $('cfgEnforceRead').checked = Boolean(cfg.enforce_codex_read);
+    if ($('cfgEnforceCmd')) $('cfgEnforceCmd').checked = Boolean(cfg.enforce_codex_cmd);
     $('cfgMaxReads').value = String(cfg.max_direct_reads ?? 1);
     const modelTxt = `${cfg.default_model || 'gpt-6.3-astra'} (${cfg.default_effort || 'low'}+)`;
     const hardTxt = cfg.hard_stop_percent > 0 ? `熔断 <${cfg.hard_stop_percent}%` : '不熔断(放开用)';
     const downTxt = cfg.auto_downgrade_effort ? ' · 低额降档' : '';
-    const routeTxt = cfg.enforce_codex_edit !== false ? ' · 自动改码GPT' : ' · 手动改码';
-    const readTxt = cfg.enforce_codex_read !== false ? ` · 直读>${cfg.max_direct_reads ?? 1}转GPT` : '';
-    const cmdTxt = cfg.enforce_codex_cmd !== false ? ' · 命令转GPT' : '';
+    const routeTxt = Boolean(cfg.enforce_codex_edit) ? ' · 自动改码GPT' : ' · 手动改码';
+    const readTxt = Boolean(cfg.enforce_codex_read) ? ` · 直读>${cfg.max_direct_reads ?? 1}转GPT` : '';
+    const cmdTxt = Boolean(cfg.enforce_codex_cmd) ? ' · 命令转GPT' : '';
     setText('guardSummary', `${modelTxt} · 预警 <${cfg.soft_warn_percent}% · ${hardTxt}${downTxt}${routeTxt}${readTxt}${cmdTxt}`);
     updateWarnBadge();
   }
